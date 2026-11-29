@@ -275,8 +275,8 @@ data:
 
 
     def ollama_preflight():
-        base_url = env("OLLAMA_BASE_URL", "http://ollama.ollama.svc.cluster.local:11434")
-        model = env("OLLAMA_MODEL", "gpt-oss:20b")
+        base_url = env("OLLAMA_BASE_URL", "http://ollama.ollama.svc.cluster.local:11435")
+        model = env("OLLAMA_MODEL", "qwen3.5:4b")
         checks = {"base_url": base_url, "model": model}
         try:
             checks["version"] = http_json(f"{base_url.rstrip('/')}/api/version")
@@ -1037,12 +1037,16 @@ data:
         return compact, True
 
 
-    def call_ollama(system_prompt, user_prompt, *, num_predict=350, model=None):
-        base_url = env("OLLAMA_BASE_URL", "http://ollama.ollama.svc.cluster.local:11434")
-        model = model or env("OLLAMA_MODEL", "gpt-oss:20b")
+    OLLAMA_CALL_HISTORY = []
+
+
+    def call_ollama(system_prompt, user_prompt, *, num_predict=350, model=None, output_format=None):
+        base_url = env("OLLAMA_BASE_URL", "http://ollama.ollama.svc.cluster.local:11435")
+        model = model or env("OLLAMA_MODEL", "qwen3.5:4b")
         payload = {
             "model": model,
             "stream": False,
+            "think": "low" if model.startswith("gpt-oss:") else False,
             "options": {
                 "temperature": 0.1,
                 "num_ctx": env_int("OLLAMA_CONTEXT_TOKENS", 8192),
@@ -1053,9 +1057,18 @@ data:
                 {"role": "user", "content": user_prompt},
             ],
         }
+        if output_format is not None:
+            payload["format"] = output_format
         response = http_json(f"{base_url.rstrip('/')}/api/chat", method="POST", payload=payload)
         message = response.get("message", {})
-        return (message.get("content") or "").strip()
+        content = message.get("content")
+        if response.get("done_reason") == "length" or not isinstance(content, str) or not content.strip():
+            raise RuntimeError("Ollama returned an incomplete or empty analyst answer")
+        actual_model = response.get("model", model)
+        OLLAMA_CALL_HISTORY.append({"requested_model": model, "actual_model": actual_model})
+        if actual_model != model:
+            log_progress(f"ollama fallback requested={model} actual={actual_model}")
+        return content.strip()
 
 
     def analyze_logs_with_ollama(start_local, end_local, preflight, previous_report, grouped_entries):
@@ -1066,10 +1079,11 @@ data:
         log_batches = build_log_batches(grouped_entries)
         log_progress(f"prepared ollama log batches count={len(log_batches)} total_entries={total_entries}")
         batch_summaries = []
-        batch_model = env("OLLAMA_BATCH_MODEL", env("OLLAMA_MODEL", "gpt-oss:20b"))
-        execution = {"ok": False, "batch_model": batch_model,
+        batch_model = env("OLLAMA_BATCH_MODEL", env("OLLAMA_MODEL", "qwen3.5:4b"))
+        OLLAMA_CALL_HISTORY.clear()
+        execution = {"ok": False, "model_calls": OLLAMA_CALL_HISTORY, "batch_model": batch_model,
                      "reduction_model": batch_model,
-                     "summary_model": env("OLLAMA_MODEL", "gpt-oss:20b"),
+                     "summary_model": env("OLLAMA_MODEL", "qwen3.5:4b"),
                      "planned_batches": len(log_batches), "completed_batches": 0}
         preflight["analyst_execution"] = execution
         batch_system_prompt = (
@@ -1118,8 +1132,11 @@ data:
             "Deduplicate repeated observations across batches.\n"
             "Do not independently label findings new or ongoing; the deterministic pattern comparison does that.\n"
             "Do not invent evidence beyond the provided batch summaries and preflight data.\n"
+            "Batch summaries can contain unsupported conclusions: remove them instead of treating them as evidence.\n"
+            "User impact is not established by sampled logs alone. Do not assert service unavailability or a sustained outage.\n"
+            "A connection-limit error proves a refused connection, not total database unavailability. A sampled line does not establish incident duration or incident count.\n"
             "Do not state category totals or claim that there are no real problems; those are rendered separately from authoritative filtered Loki counts.\n"
-            "Output concise Markdown analyst notes only: impact, recurrence, and one smallest next action.\n"
+            "Output only factual observations and one smallest next action. Do not write impact or recurrence sections: the application renders those separately.\n"
             "Cite example timestamps/pods for any issue you discuss.\n"
             "End with 'Smallest next action:' followed by one concrete next step."
         )
@@ -1179,15 +1196,36 @@ data:
             ]
         )
         log_progress("starting final ollama synthesis")
+        final_schema = {
+            "type": "object",
+            "properties": {"observations": {"type": "string"}, "next_action": {"type": "string"}},
+            "required": ["observations", "next_action"],
+            "additionalProperties": False,
+        }
         final_summary = call_ollama(
             reduction_system_prompt,
             final_user_prompt,
             num_predict=env_int("OLLAMA_REDUCTION_NUM_PREDICT", 700),
+            output_format=final_schema,
         )
         if not final_summary:
             raise RuntimeError("Final synthesis produced an empty summary")
+        try:
+            final_notes = json.loads(final_summary)
+            if not isinstance(final_notes, dict) or set(final_notes) != {"observations", "next_action"} or any(
+                not isinstance(final_notes.get(key), str) or not final_notes[key].strip()
+                for key in ("observations", "next_action")
+            ):
+                raise ValueError("missing final analyst fields")
+        except (ValueError, TypeError) as exc:
+            raise RuntimeError("Final synthesis did not match the analyst JSON schema") from exc
         execution["ok"] = True
-        return final_summary
+        return "\n\n".join([
+            "**Observed evidence:** " + final_notes["observations"].strip(),
+            "**User impact:** unverified from sampled logs.",
+            "**Recurrence:** use the deterministic pattern comparison; sampled lines do not establish incident counts or duration.",
+            "**Smallest next action:** " + final_notes["next_action"].strip(),
+        ])
 
 
     def fallback_analysis(preflight, grouped_entries):

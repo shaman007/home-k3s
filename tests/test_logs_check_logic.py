@@ -399,6 +399,8 @@ class LogCollectionHistoryTests(LogsCheckLogicTest):
 
         def analyst(_system, _prompt, **kwargs):
             calls.append(kwargs.get("model", "default"))
+            if kwargs.get("output_format"):
+                return json.dumps({"observations": "Evidence reviewed", "next_action": "Inspect connections"})
             return "Evidence reviewed"
 
         self.report["call_ollama"] = analyst
@@ -435,6 +437,39 @@ class LogCollectionHistoryTests(LogsCheckLogicTest):
             )
         self.assertFalse(preflight["analyst_execution"]["ok"])
         self.assertEqual(0, preflight["analyst_execution"]["completed_batches"])
+
+    def test_ollama_request_disables_thinking_and_records_fallback(self):
+        """Preserve final-answer budgets and expose the model that actually answered."""
+        calls = []
+
+        def backend(url, **kwargs):
+            calls.append(kwargs["payload"])
+            return {"model": "gpt-oss:20b", "message": {"content": "Evidence reviewed"}}
+
+        self.report["http_json"] = backend
+        with patch.dict("os.environ", {"OLLAMA_MODEL": "qwen3.5:4b"}):
+            self.assertEqual("Evidence reviewed", self.report["call_ollama"]("system", "data"))
+        self.assertIs(calls[0]["think"], False)
+        self.assertEqual("gpt-oss:20b", self.report["OLLAMA_CALL_HISTORY"][0]["actual_model"])
+
+    def test_truncated_analyst_answer_is_rejected(self):
+        self.report["http_json"] = lambda *a, **k: {"done_reason": "length", "message": {"content": "partial"}}
+        with self.assertRaisesRegex(RuntimeError, "incomplete"):
+            self.report["call_ollama"]("system", "data")
+
+    def test_invalid_final_schema_does_not_claim_complete_analysis(self):
+        """A JSON envelope alone does not prove usable final analyst notes."""
+        self.report["call_ollama"] = lambda *a, **k: (
+            '{"observations":[],"next_action":17}' if k.get("output_format") else "Observed connection error"
+        )
+        preflight = {}
+        start = datetime(2026, 11, 1, tzinfo=ZoneInfo("UTC"))
+        with self.assertRaisesRegex(RuntimeError, "JSON schema"):
+            self.report["analyze_logs_with_ollama"](
+                start, start + timedelta(days=1), preflight, "",
+                {"real_fault_candidates": [self.entry("remaining connection slots are reserved")]},
+            )
+        self.assertFalse(preflight["analyst_execution"]["ok"])
 
     def test_history_keeps_more_than_two_thousand_patterns(self):
         """Preserve history beyond the former two-thousand-pattern limit."""

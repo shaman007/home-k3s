@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 immutable: true
 metadata:
-  name: logs-check-dependencies-d9b229024708
+  name: logs-check-dependencies-9abf85f738ad
   namespace: monitoring
 data:
   gate.py: "#!/usr/bin/env python3\n\"\"\"Bounded per-Job HTTP readiness gate; exec\
@@ -98,5 +98,5 @@ data:
   config.json: "{\n  \"mode\": \"skip\",\n  \"budget_seconds\": 300,\n  \"interval_seconds\"\
     : 5,\n  \"probe_seconds\": 5,\n  \"checks\": [\n    {\n      \"name\": \"loki\"\
     ,\n      \"url\": \"http://loki-gateway.loki.svc.cluster.local/loki/api/v1/labels\"\
-    \n    },\n    {\n      \"name\": \"ollama\",\n      \"url\": \"http://ollama.ollama.svc.cluster.local:11434/api/tags\"\
+    \n    },\n    {\n      \"name\": \"ollama\",\n      \"url\": \"http://ollama.ollama.svc.cluster.local:11435/api/tags\"\
     \n    }\n  ]\n}"

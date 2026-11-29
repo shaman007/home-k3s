@@ -22,7 +22,7 @@ REPORTS = {
             LOKI,
             {
                 "name": "ollama",
-                "url": "http://ollama.ollama.svc.cluster.local:11434/api/tags",
+                "url": "http://ollama.ollama.svc.cluster.local:11435/api/tags",
             },
         ],
     ),

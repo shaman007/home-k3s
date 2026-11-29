@@ -13,3 +13,6 @@ spec:
     - name: http
       port: 11434
       targetPort: http
+    - name: automation
+      port: 11435
+      targetPort: automation

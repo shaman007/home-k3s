@@ -30,4 +30,4 @@ spec:
       ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ollama}}
-      ports: [{protocol: TCP, port: 11434}]
+      ports: [{protocol: TCP, port: 11435}]

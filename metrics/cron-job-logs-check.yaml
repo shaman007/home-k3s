@@ -72,11 +72,11 @@ spec:
             - name: LOKI_BASE_URL
               value: http://loki-gateway.loki.svc.cluster.local/loki/api/v1
             - name: OLLAMA_BASE_URL
-              value: http://ollama.ollama.svc.cluster.local:11434
+              value: http://ollama.ollama.svc.cluster.local:11435
             - name: OLLAMA_MODEL
-              value: gpt-oss:20b
+              value: qwen3.5:4b
             - name: OLLAMA_BATCH_MODEL
-              value: gemma3:4b
+              value: qwen3.5:4b
             - name: OLLAMA_CONTEXT_TOKENS
               value: '8192'
             - name: SMTP_HOST
@@ -142,5 +142,5 @@ spec:
               defaultMode: 365
           - name: cron-dependencies
             configMap:
-              name: logs-check-dependencies-d9b229024708
+              name: logs-check-dependencies-9abf85f738ad
       activeDeadlineSeconds: 14400

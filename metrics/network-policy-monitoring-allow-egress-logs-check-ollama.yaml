@@ -16,4 +16,4 @@ spec:
               kubernetes.io/metadata.name: ollama
       ports:
         - protocol: TCP
-          port: 11434
+          port: 11435

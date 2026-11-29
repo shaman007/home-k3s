@@ -18,6 +18,8 @@ spec:
       app: ollama
   template:
     metadata:
+      annotations:
+        checksum/automation-adapter: ab1da41446094bdb3e416ceac8c58f79ab90fdc7d4563fabe2ad2dfcf2c14990
       labels:
         app: ollama
         app.kubernetes.io/name: ollama
@@ -122,6 +124,31 @@ spec:
               mountPath: /ollama
             - name: tmp
               mountPath: /tmp
+        - name: automation-adapter
+          image: harbor.andreybondarenko.com/dockerhub/library/python:3.15-alpine
+          command: [python3, -B, /opt/automation/adapter.py]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          ports:
+            - name: automation
+              containerPort: 11435
+          readinessProbe:
+            httpGet: {path: /healthz, port: automation}
+          livenessProbe:
+            httpGet: {path: /healthz, port: automation}
+          resources:
+            requests: {cpu: 25m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - name: automation-adapter
+              mountPath: /opt/automation
+              readOnly: true
         - name: model-puller
           image: harbor.andreybondarenko.com/dockerhub/ollama/ollama:0.40.19
           imagePullPolicy: IfNotPresent
@@ -147,6 +174,11 @@ spec:
                 echo "Model gpt-oss:20b is already present on persistent storage"
               else
                 ollama pull gpt-oss:20b
+              fi
+              if ollama show qwen3.5:4b >/dev/null 2>&1; then
+                echo "Model qwen3.5:4b is already present on persistent storage"
+              else
+                ollama pull qwen3.5:4b
               fi
               if ollama show qwen3:4b >/dev/null 2>&1; then
                 echo "Model qwen3:4b is already present on persistent storage"
@@ -181,6 +213,9 @@ spec:
             - name: tmp
               mountPath: /tmp
       volumes:
+        - name: automation-adapter
+          configMap:
+            name: ollama-automation
         - name: ollama-data
           persistentVolumeClaim:
             claimName: ollama-data-lh
