@@ -124,6 +124,8 @@ falco:
       rule: Argo repo-server safe process lifecycle
   - enable:
       rule: FRR metrics safe process lifecycle
+  - enable:
+      rule: Longhorn instance-manager descriptor lifecycle
   json_output: true
   json_include_message_property: false
   append_output: []
@@ -264,6 +266,37 @@ customRules:
         namespace=%k8s.ns.name pod=%k8s.pod.name uid=%user.uid
       priority: NOTICE
       tags: [diagnostic, frr_fd_context]
+  runtime-longhorn-fd-context.yaml: |
+    # Investigation only: no warning overrides, arguments, environment or payloads.
+    - rule: Longhorn instance-manager descriptor lifecycle
+      desc: Correlate Longhorn network redirect warnings with descriptor origin and subsequent exec.
+      condition: >
+        (evt.rawres >= 0 or evt.type in (procexit, connect))
+        and k8s.ns.name = longhorn-system and k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b
+        and container.image.repository = docker.io/longhornio/longhorn-instance-manager
+        and container.image.tag = v1.13.0 and user.uid = 0
+        and (
+          (evt.type in (clone, clone3, fork, vfork, execve, execveat, procexit)
+            and (proc.name = longhorn-instan or proc.pname = longhorn-instan))
+          or ((evt.type in (open, openat, openat2, close, pipe, pipe2, socket, socketpair,
+              accept, accept4, connect, dup, dup2, dup3)
+              or (evt.type = fcntl and evt.arg.cmd in (F_DUPFD, F_DUPFD_CLOEXEC)))
+            and ((proc.pname = longhorn-instan and proc.duration < 1000000000)
+              or (proc.name = longhorn-instan
+                and (evt.type in (open, openat, openat2, pipe, pipe2, dup, dup2, dup3, fcntl)
+                  or fd.num = 144))))
+        )
+      output: Longhorn instance-manager descriptor lifecycle | process=%proc.name
+        executable=%proc.exepath parent=%proc.pname pid=%proc.pid tid=%thread.tid
+        ppid=%proc.ppid vpid=%proc.vpid vtid=%thread.vtid process_age_ns=%proc.duration
+        syscall=%evt.type result=%evt.rawres oldfd=%evt.rawarg.oldfd newfd=%evt.rawarg.newfd
+        arg_fd=%evt.rawarg.fd pipe_fd1=%evt.rawarg.fd1 pipe_fd2=%evt.rawarg.fd2
+        flags=%evt.rawarg.flags fd=%fd.num fd_type=%fd.type fd_inode=%fd.ino connection=%fd.name
+        socket_is_server=%fd.is_server protocol=%fd.l4proto client_ip=%fd.cip server_port=%fd.sport
+        container_id=%container.id image=%container.image.repository image_tag=%container.image.tag
+        namespace=%k8s.ns.name pod=%k8s.pod.name uid=%user.uid
+      priority: NOTICE
+      tags: [diagnostic, longhorn_fd_context]
 falcosidekick:
   enabled: false
 responseActions:

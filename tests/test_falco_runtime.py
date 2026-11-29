@@ -89,9 +89,10 @@ class FalcoRuntimeTest(unittest.TestCase):
         controls = values['falco']['rules']
         self.assertEqual({'disable': {'rule': '*'}}, controls[0])
         selected = {control['enable']['rule'] for control in controls[1:]}
-        overrides = [r for r in yaml.safe_load(values['customRules']['runtime-safe-output.yaml']) if 'rule' in r]
+        overrides = [r for content in values['customRules'].values()
+                     for r in yaml.safe_load(content) if 'rule' in r]
         self.assertEqual(selected, {rule['rule'] for rule in overrides})
-        self.assertEqual(5, len(selected))
+        self.assertEqual(6, len(selected))
         forbidden = ('proc.cmdline', 'proc.args', 'proc.env', 'evt.args', 'user.name')
         for rule in overrides:
             for field in forbidden:
@@ -213,6 +214,28 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertNotIn('reviewed_go_preexec_stdin_setup', rule['condition'])
         self.assertIn('%evt.rawarg.oldfd', rule['output'])
         self.assertIn('%proc.exepath', rule['output'])
+
+    def test_longhorn_context_preserves_alert_and_limits_sensitive_output(self):
+        values = yaml.safe_load((ROOT / 'falco/values.yaml').read_text())
+        rules = yaml.safe_load(values['customRules']['runtime-longhorn-fd-context.yaml'])
+        rule, = rules
+        self.assertEqual('NOTICE', rule['priority'])
+        self.assertNotIn('exceptions', rule)
+        self.assertNotIn('override', rule)
+        for guard in ('k8s.ns.name = longhorn-system', 'k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b',
+                      'container.image.repository = docker.io/longhornio/longhorn-instance-manager',
+                      'container.image.tag = v1.13.0', 'user.uid = 0',
+                      'proc.pname = longhorn-instan and proc.duration < 1000000000'):
+            self.assertIn(guard, rule['condition'])
+        for field in ('proc.exepath', 'proc.pid', 'proc.ppid', 'container.id', 'evt.rawarg.oldfd',
+                      'evt.rawarg.newfd', 'evt.rawarg.fd1', 'evt.rawarg.fd2', 'fd.ino'):
+            self.assertIn('%' + field, rule['output'])
+        for field in ('proc.cmdline', 'proc.args', 'proc.env', 'evt.args', 'evt.buffer'):
+            self.assertNotIn(field, rule['output'])
+        self.assertIn('execve', rule['condition'])
+        self.assertIn('close', rule['condition'])
+        self.assertIn('evt.rawres >= 0 or evt.type in (procexit, connect)', rule['condition'])
+        self.assertIn('evt.arg.cmd in (F_DUPFD, F_DUPFD_CLOEXEC)', rule['condition'])
 
     def test_backup_ssh_exception_is_limited_to_reviewed_inbound_socket(self):
         values = yaml.safe_load((ROOT / 'falco/values.yaml').read_text())

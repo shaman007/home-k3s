@@ -329,3 +329,56 @@ the exact namespace/image/process/socket constraints instead of this transient
 container name. Do not whitelist a container ID or remove the workload scope.
 Four later read-only probes emitted no events; the prefix correction protects
 the same scope when container name metadata is incomplete.
+
+## Temporary Longhorn descriptor investigation
+
+`Longhorn instance-manager descriptor lifecycle` is a Notice-only diagnostic for
+the originally affected Pod
+`longhorn-system/instance-manager-8e7770903fa89374fe9364ff07c7111b`, image
+`docker.io/longhornio/longhorn-instance-manager:v1.13.0`, UID 0. It does not change
+the redirect Warning or its exceptions. Existing Sidekick routing sends Notice to
+Loki only; Warning continues to Alertmanager.
+
+It records clone/exec/exit for the manager and its direct children, and descriptor
+creation, open/close, connect/accept, pipe, dup and fcntl duplication events for
+the manager and direct children younger than one second. Parent socket/close tracking is
+limited to fd 144 from the original event; parent opens, pipes and duplications
+remain visible to identify a different source descriptor on the next launch.
+Failed calls are omitted except connection attempts; non-duplicating fcntl
+calls are omitted. Post-exec names are intentionally not restricted: an unexpected executable must remain observable. The output
+contains only explicit process identity, numeric syscall/descriptor fields,
+file names and socket endpoints; no argv, environment, buffers or payloads.
+Descriptor inode is Falco-enriched context, not independent kernel proof.
+
+On the next Warning, query Loki by the same container ID and host PID around its
+event timestamp, including the parent PID before it and the child's subsequent
+exec/exit. Use process age/time to distinguish PID reuse:
+
+```logql
+{job="falco", rule="Longhorn instance-manager descriptor lifecycle"}
+  | json | output_fields_container_id="<container-id>"
+```
+
+Compare pipe return descriptors, open/close/reuse, oldfd/newfd, descriptor inode,
+connection, clone flags and executable. The original 2026-11-29 network label
+has not been reproduced; normal periodic `umount` startup alone is not sufficient
+proof to exclude future network-labelled events. Remove the diagnostic after the
+cause is established; re-review the Pod/image/parent-fd pins after replacement
+or upgrades. Loki retention applies.
+
+Before publication, an authorized temporary copy can be hot-reloaded through
+`/etc/falco/falco_rules.local.yaml` and a dedicated
+`/etc/falco/config.d/longhorn-diagnostics.yaml` selector overlay. These paths are
+Pod-local emptyDir volumes: they disappear on Pod replacement. Keep the repository
+values as the durable source, publish them through the normal user-controlled
+Git workflow. Before publishing, remove the two temporary files and hot-reload
+the sensors so the local and chart-managed copies cannot be loaded together.
+Then publish and verify the chart-managed rule on every node; diagnostics have
+a short gap between overlay removal and publication. The security Warning stays
+enabled throughout. Do not pause Argo reconciliation for this overlay.
+
+Keep this scoped to the affected Pod. An initial broader capture on all managers
+caused Loki gateway POST rate-limit failures; the final Pod/fd scope restored
+delivery. Check Sidekick destination error counters as well as sensor drops: zero
+sensor drops alone does not prove delivery to Loki. Do not expand this to all
+managers without measuring the resulting event rate.
