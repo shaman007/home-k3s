@@ -18,6 +18,8 @@ spec:
       app: bastioncam
   template:
     metadata:
+      annotations:
+        checksum/enricher-startup: 38bfe1c47125e1a3bab1b7f5bbc77191c7f0ca8d42c124bbdd33d33d10d6902e
       labels: *labels
     spec:
       automountServiceAccountToken: false
@@ -60,6 +62,7 @@ spec:
         - name: enricher
           image: harbor.andreybondarenko.com/library/bastioncam:2026-11-23-022908
           imagePullPolicy: IfNotPresent
+          command: ["python", "-B", "/opt/enricher/startup.py"]
           args: ["--db", "/data/history.db", "enrich-loop", "--url", "http://ollama.ollama.svc.cluster.local:11435", "--chat-model", "qwen3.5:4b", "--embed-model", "nomic-embed-text", "--batch", "4", "--interval", "60", "--settle", "45"]
           resources:
             requests: {cpu: 25m, memory: 64Mi}
@@ -68,7 +71,10 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /data}
             - {name: tmp, mountPath: /tmp}
+            - {name: enricher-startup, mountPath: /opt/enricher, readOnly: true}
       volumes:
+        - name: enricher-startup
+          configMap: {name: bastioncam-enricher-startup}
         - name: data
           persistentVolumeClaim: {claimName: bastioncam-data}
         - name: tmp

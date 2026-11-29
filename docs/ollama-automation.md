@@ -1,6 +1,7 @@
 # Application inference with Qwen3.5 4B
 
 Bastioncam, Karakeep and logs-check use the Ollama automation port, `11435`.
+
 The original Ollama port, `11434`, remains available to existing consumers.
 The adapter runs beside Ollama, talks to its loopback port, and accepts only
 generation, embedding and metadata requests. Its NetworkPolicy admits only the
@@ -127,3 +128,45 @@ No application data, credentials or embedding configuration were changed by the
 canaries. Git publication and Argo verification of the resulting revision remain
 pending. Canary Jobs terminate their sidecars and expire by TTL; no continuous
 test service is left behind.
+
+## Bastioncam interrupted work and long terminal prompts
+
+The pinned Bastioncam image commits `processing` before inference and does not
+reclaim that state after a worker exits. The enricher startup wrapper requeues
+only rows with that state and no summary or embedding. This requires one
+enricher replica and `Recreate`; do not use it with concurrent workers. It also
+sets `num_ctx: 32768` explicitly for episode and period summaries. A real 16,000
+character terminal prompt exceeded Qwen's default 8K context; at 32K it returned
+valid JSON with `think: false`. GPT-OSS fallback remains available in normal
+operation, and `nomic-embed-text` is unchanged.
+
+Regenerate the ConfigMap and rollout checksum after editing the wrapper:
+
+```sh
+python3 tools/ollama/render_bastioncam_enricher.py
+python3 -m unittest discover -s tests -p 'test_bastioncam_recovery.py'
+```
+
+Remove the compatibility wrapper after the application image implements startup
+recovery and explicit context itself. Do not run startup recovery manually while
+another enricher can own `processing` rows. For an investigated, interrupted
+explicit row set, `recover_bastioncam_processing.py` defaults to read-only; its
+`--requeue` option requires authorization and exclusive ownership of those rows.
+
+`bastioncam_enricher.py --retry-ids IDS --db PATH enrich-loop ...` is a separate,
+bounded recovery mode for completed rows. It requires Qwen3.5 4B, validates JSON
+and 768-dimensional embeddings, and replaces each result only after inference
+succeeds and an optimistic concurrency check passes. It emits metadata only.
+
+## Retrying failed Karakeep tags
+
+Run `retry_karakeep_tags.mjs` through stdin inside the pinned web container with
+working directory `/app/apps/workers`, using `node --input-type=module - --ids
+IDS`. The default mode prints status and preservation hashes. `--enqueue`
+requires authorization and submits only failed targets to Karakeep's installed
+Liteque `openai_queue` as normal tag jobs; it skips successful or already queued
+targets. Never import the bundled worker entrypoint to enqueue: it starts
+another worker. Compare summaries and human-tag hashes before and after, then
+verify stored AI tags and an empty tag queue. Completed summaries and embeddings
+are not requeued. Exhausted historical errors may be unavailable because this
+queue uses `keepFailedJobs: false`.
