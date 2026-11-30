@@ -8,26 +8,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "tools/monitoring/audit_privileged_workloads.json"
 OUTPUT = ROOT / "kubernetes-audit/admission-reviewed-privileged.yaml"
-SC_FIELDS = [
-    "privileged",
-    "allowPrivilegeEscalation",
-    "readOnlyRootFilesystem",
-    "runAsNonRoot",
-    "runAsUser",
-    "runAsGroup",
-    "procMount",
-    "capabilities.add",
-    "capabilities.drop",
-    "seccompProfile.type",
-    "seccompProfile.localhostProfile",
-    "seLinuxOptions.user",
-    "seLinuxOptions.role",
-    "seLinuxOptions.type",
-    "seLinuxOptions.level",
-    "appArmorProfile.type",
-    "appArmorProfile.localhostProfile",
-    "windowsOptions.hostProcess",
-]
+SC_FIELDS = (
+    "privileged allowPrivilegeEscalation readOnlyRootFilesystem "
+    "runAsNonRoot runAsUser runAsGroup "
+    "procMount capabilities.add capabilities.drop "
+    "seccompProfile.type seccompProfile.localhostProfile seLinuxOptions.user "
+    "seLinuxOptions.role seLinuxOptions.type seLinuxOptions.level "
+    "appArmorProfile.type appArmorProfile.localhostProfile windowsOptions.hostProcess "
+).split()
 POD_SC_FIELDS = [
     "runAsNonRoot",
     "runAsUser",
@@ -47,14 +35,17 @@ POD_SC_FIELDS = [
 
 
 def literal(value):
+    """Encode a value as a CEL-compatible JSON literal."""
     return json.dumps(value, ensure_ascii=True)
 
 
 def optional(path):
+    """Convert a dotted field path to CEL optional traversal."""
     return ".?".join(path.split("."))
 
 
 def guards(path, expected, fields):
+    """Require every declared guard, including absence of undeclared fields."""
     terms = []
     for field in fields:
         value = expected
@@ -70,16 +61,49 @@ def guards(path, expected, fields):
                 "supplementalGroups",
             ]
             else False
-            if field
-            in ["privileged", "readOnlyRootFilesystem", "windowsOptions.hostProcess"]
+            if field in ["privileged", "readOnlyRootFilesystem", "windowsOptions.hostProcess"]
             else "Default"
             if field == "procMount"
             else None
         )
         value = default if value is None else value
-        terms.append(
-            f"{path}.?{optional(field)}.orValue({literal(default)}) == {literal(value)}"
-        )
+        terms.append(f"{path}.?{optional(field)}.orValue({literal(default)}) == {literal(value)}")
+    return terms
+
+
+def container_terms(spec):
+    """Constrain exact container sets, security fields and permitted volume mounts."""
+    terms = []
+    for section in ["containers", "initContainers"]:
+        containers = spec.get(section, [])
+        terms.append(f"object.spec.?{section}.orValue([]).size() == {len(containers)}")
+        for c in containers:
+            checks = [
+                f"c.name == {literal(c['name'])}",
+                f"c.image == {literal(c['image'])}",
+            ]
+            checks += guards("c.?securityContext", c.get("securityContext", {}), SC_FIELDS)
+            mounts = c.get("volumeMounts", [])
+            actual = (
+                "c.?volumeMounts.orValue([]).filter(m, "
+                '!(m.name.startsWith("kube-api-access-") && m.mountPath == '
+                '"/var/run/secrets/kubernetes.io/serviceaccount" && '
+                "m.?readOnly.orValue(false)))"
+            )
+            checks.append(f"{actual}.size() == {len(mounts)}")
+            for m in mounts:
+                mt = [f"m.{k} == {literal(m[k])}" for k in ["name", "mountPath"]]
+                for k, default in [
+                    ("readOnly", False),
+                    ("subPath", ""),
+                    ("subPathExpr", ""),
+                    ("mountPropagation", "None"),
+                ]:
+                    mt.append(f"m.?{k}.orValue({literal(default)}) == {literal(m.get(k, default))}")
+                checks.append("c.?volumeMounts.orValue([]).exists(m, " + " && ".join(mt) + ")")
+            terms.append(
+                f"object.spec.?{section}.orValue([]).exists(c, " + " && ".join(checks) + ")"
+            )
     return terms
 
 
@@ -104,76 +128,76 @@ def profile_expression(entry):
     )
     terms = [
         f"object.metadata.namespace == {literal(entry['namespace'])}",
-        f'{app_label} in object.metadata.?labels.orValue({{}}) && object.metadata.labels[{app_label}] == {literal(entry["app"])}',
-        f'object.metadata.?name.orValue("").startsWith({literal(entry["podPrefix"])}) || (object.metadata.?name.orValue("") == "" && {generated_name})',
+        (
+            f"{app_label}"
+            " in object.metadata.?labels.orValue({}) && "
+            "object.metadata.labels["
+            f"{app_label}"
+            "] == "
+            f"{literal(entry['app'])}"
+        ),
+        (
+            'object.metadata.?name.orValue("").startsWith('
+            f"{literal(entry['podPrefix'])}"
+            ') || (object.metadata.?name.orValue("") == "" '
+            "&& "
+            f"{generated_name}"
+            ")"
+        ),
         "object.metadata.?ownerReferences.orValue([]).exists(o, "
         + " && ".join(
-            [f"o.{k} == {literal(v)}" for k, v in owner.items()]
-            + ["o.?controller.orValue(false)"]
+            [f"o.{k} == {literal(v)}" for k, v in owner.items()] + ["o.?controller.orValue(false)"]
         )
         + ")",
-        f'object.spec.?serviceAccountName.orValue("default") == {literal(spec["serviceAccountName"])}',
+        (
+            'object.spec.?serviceAccountName.orValue("default'
+            '") == '
+            f"{literal(spec['serviceAccountName'])}"
+        ),
         "object.spec.?ephemeralContainers.orValue([]).size() == 0",
     ]
     if entry.get("jobNamePattern"):
         # A CronJob creates a fresh Job UID each run. Bind the controller owner
         # to the Job labels and generated Pod name, not a stale per-run UID.
         terms.append(
-            "object.metadata.?ownerReferences.orValue([]).exists(o, "
-            'o.kind == "Job" && o.apiVersion == "batch/v1" && o.?controller.orValue(false) && '
-            f'o.name.matches({literal(entry["jobNamePattern"])}) && o.uid != "" && '
-            'object.metadata.?labels.orValue({})[?"batch.kubernetes.io/job-name"].orValue("") == o.name && '
-            'object.metadata.?labels.orValue({})[?"batch.kubernetes.io/controller-uid"].orValue("") == o.uid && '
-            '(object.metadata.?name.orValue("").startsWith(o.name + "-") || '
-            '(object.metadata.?name.orValue("") == "" && object.metadata.?generateName.orValue("") == o.name + "-")))'
+            (
+                "object.metadata.?ownerReferences.orValue([]).exi"
+                'sts(o, o.kind == "Job" && o.apiVersion == '
+                '"batch/v1" && o.?controller.orValue(false) && '
+                "o.name.matches("
+                f"{literal(entry['jobNamePattern'])}"
+                ') && o.uid != "" && object.metadata.?labels.orVa'
+                'lue({})[?"batch.kubernetes.io/job-name"].orValue'
+                '("") == o.name && object.metadata.?labels.orValu'
+                'e({})[?"batch.kubernetes.io/controller-uid"].orV'
+                'alue("") == o.uid && (object.metadata.?name.orVa'
+                'lue("").startsWith(o.name + "-") || '
+                '(object.metadata.?name.orValue("") == "" && '
+                'object.metadata.?generateName.orValue("") == '
+                'o.name + "-")))'
+            )
         )
     if entry.get("revisionHash"):
         terms.append(
-            f'"controller-revision-hash" in object.metadata.?labels.orValue({{}}) && object.metadata.labels["controller-revision-hash"] == {literal(entry["revisionHash"])}'
+            (
+                '"controller-revision-hash" in '
+                "object.metadata.?labels.orValue({}) && "
+                'object.metadata.labels["controller-revision-hash'
+                '"] == '
+                f"{literal(entry['revisionHash'])}"
+            )
         )
     terms.append(
-        f"object.spec.?automountServiceAccountToken.orValue(true) == {literal(spec.get('automountServiceAccountToken', True))}"
+        (
+            "object.spec.?automountServiceAccountToken.orValu"
+            "e(true) == "
+            f"{literal(spec.get('automountServiceAccountToken', True))}"
+        )
     )
     for field in ["hostNetwork", "hostPID", "hostIPC", "shareProcessNamespace"]:
-        terms.append(
-            f"object.spec.?{field}.orValue(false) == {literal(spec.get(field, False))}"
-        )
-    terms += guards(
-        "object.spec.?securityContext", spec.get("securityContext", {}), POD_SC_FIELDS
-    )
-    for section in ["containers", "initContainers"]:
-        containers = spec.get(section, [])
-        terms.append(f"object.spec.?{section}.orValue([]).size() == {len(containers)}")
-        for c in containers:
-            checks = [
-                f"c.name == {literal(c['name'])}",
-                f"c.image == {literal(c['image'])}",
-            ]
-            checks += guards(
-                "c.?securityContext", c.get("securityContext", {}), SC_FIELDS
-            )
-            mounts = c.get("volumeMounts", [])
-            actual = 'c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath == "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false)))'
-            checks.append(f"{actual}.size() == {len(mounts)}")
-            for m in mounts:
-                mt = [f"m.{k} == {literal(m[k])}" for k in ["name", "mountPath"]]
-                for k, default in [
-                    ("readOnly", False),
-                    ("subPath", ""),
-                    ("subPathExpr", ""),
-                    ("mountPropagation", "None"),
-                ]:
-                    mt.append(
-                        f"m.?{k}.orValue({literal(default)}) == {literal(m.get(k, default))}"
-                    )
-                checks.append(
-                    "c.?volumeMounts.orValue([]).exists(m, " + " && ".join(mt) + ")"
-                )
-            terms.append(
-                f"object.spec.?{section}.orValue([]).exists(c, "
-                + " && ".join(checks)
-                + ")"
-            )
+        terms.append(f"object.spec.?{field}.orValue(false) == {literal(spec.get(field, False))}")
+    terms += guards("object.spec.?securityContext", spec.get("securityContext", {}), POD_SC_FIELDS)
+    terms += container_terms(spec)
     hostpaths = spec.get("volumes", [])
     terms.append(
         f"object.spec.?volumes.orValue([]).filter(v, has(v.hostPath)).size() == {len(hostpaths)}"
@@ -181,23 +205,40 @@ def profile_expression(entry):
     for v in hostpaths:
         terms.append(
             "object.spec.?volumes.orValue([]).exists(v, "
-            + f'v.name == {literal(v["name"])} && has(v.hostPath) && v.hostPath.path == {literal(v["hostPath"]["path"])} && v.hostPath.?type.orValue("") == {literal(v["hostPath"].get("type", ""))})'
+            + (
+                "v.name == "
+                f"{literal(v['name'])}"
+                " && has(v.hostPath) && v.hostPath.path == "
+                f"{literal(v['hostPath']['path'])}"
+                ' && v.hostPath.?type.orValue("") == '
+                f"{literal(v['hostPath'].get('type', ''))}"
+                ")"
+            )
         )
     return " &&\n".join("(" + t + ")" for t in terms)
 
 
 def documents(entries):
+    """Build observation-only admission resources for reviewed workloads."""
     variables = []
     choices = []
     for i, e in enumerate(entries):
         name = "profile" + str(i)
         variables.append({"name": name, "expression": profile_expression(e)})
-        create = f'(request.operation == "CREATE" && request.userInfo.username == {literal(e["createActor"])})'
+        create = (
+            '(request.operation == "CREATE" && '
+            "request.userInfo.username == "
+            f"{literal(e['createActor'])}"
+            ")"
+        )
         operation = create
         if e.get("metadataUpdateActor"):
-            operation += (
-                " || "
-                + f'(request.operation == "UPDATE" && request.userInfo.username == {literal(e["metadataUpdateActor"])} && oldObject != null && object.spec == oldObject.spec)'
+            operation += " || " + (
+                '(request.operation == "UPDATE" && '
+                "request.userInfo.username == "
+                f"{literal(e['metadataUpdateActor'])}"
+                " && oldObject != null && object.spec == "
+                "oldObject.spec)"
             )
         choices.append(f"(variables.{name} && ({operation})) ? {literal(e['id'])} : ")
     variables.append({"name": "reviewed", "expression": "".join(choices) + '""'})
@@ -225,9 +266,7 @@ def documents(entries):
             ],
             "variables": variables,
             "validations": [{"expression": "true"}],
-            "auditAnnotations": [
-                {"key": "expected", "valueExpression": "variables.reviewed"}
-            ],
+            "auditAnnotations": [{"key": "expected", "valueExpression": "variables.reviewed"}],
         },
     }
     binding = {
@@ -257,9 +296,7 @@ def render_alloy(entries):
 
     profiles = []
     for entry in entries:
-        operations = [
-            combine("and", eq("actor", entry["createActor"]), eq("verb", "create"))
-        ]
+        operations = [combine("and", eq("actor", entry["createActor"]), eq("verb", "create"))]
         if entry.get("metadataUpdateActor"):
             operations.append(
                 combine(
@@ -276,9 +313,7 @@ def render_alloy(entries):
                 combine("or", *operations),
             )
         )
-    outcome = (
-        "(or (and (ge (int .code) 200) (lt (int .code) 300)) (eq (int .code) 409))"
-    )
+    outcome = "(or (and (ge (int .code) 200) (lt (int .code) 300)) (eq (int .code) 409))"
     expression = combine(
         "and",
         "(not .impersonated)",
@@ -299,6 +334,7 @@ def render_alloy(entries):
 
 
 def main():
+    """Regenerate the reviewed admission policy and matching Alloy block."""
     entries = json.loads(CATALOG.read_text())["entries"]
     OUTPUT.write_text(
         "# Generated by tools/monitoring/generate_privileged_audit_exceptions.py\n"

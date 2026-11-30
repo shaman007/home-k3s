@@ -127,7 +127,8 @@ spec:
                   unset HARBOR_PASSWORD
                   exec ./build.sh
               securityContext:
-                privileged: true
+                # Reviewed overlay build exception: image-builder/README.md.
+                privileged: true  # nosemgrep: yaml.kubernetes.security.privileged-container.privileged-container
               env:
                 - name: HARBOR_USERNAME
                   valueFrom:

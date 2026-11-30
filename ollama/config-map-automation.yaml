@@ -32,7 +32,8 @@ data:
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         """Keep application data on the configured inference server."""
 
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
+        def redirect_request(self, *_args, **_kwargs):
+            """Reject redirects so credentials and inference input stay on the configured host."""
             return None
 
 
@@ -76,6 +77,7 @@ data:
 
 
     def has_images(payload):
+        """Identify image-bearing inputs before considering a text-only fallback."""
         return bool(payload.get("images")) or any(
             message.get("images") for message in payload.get("messages", [])
         )
@@ -84,7 +86,9 @@ data:
     def infer(path, payload, send=upstream):
         """Enforce nonthinking Qwen and retry failed text requests once with GPT-OSS."""
         request = copy.deepcopy(payload)
-        request["stream"] = False  # Buffer until validated; emit one NDJSON event for streaming clients.
+        request["stream"] = (
+            False  # Buffer until validated; emit one NDJSON event for streaming clients.
+        )
         if request.get("model") not in {PRIMARY, FALLBACK}:
             raise InvalidAnswer("unsupported inference model")
         request["think"] = "low" if request["model"] == FALLBACK else False
@@ -102,11 +106,28 @@ data:
             request["think"] = "low"  # GPT-OSS supports effort levels, not think:false.
             response = send(path, request, timeout=240)
             validate_answer(path, request, response)
-            print(json.dumps({"event": "ollama_automation_fallback", "model": FALLBACK,
-                              "reason": type(error).__name__}), flush=True)
-        print(json.dumps({"event": "ollama_automation_complete", "model": response.get("model"),
-                          "path": path, "structured": bool(request.get("format")),
-                          "vision": has_images(request)}), flush=True)
+            print(
+                json.dumps(
+                    {
+                        "event": "ollama_automation_fallback",
+                        "model": FALLBACK,
+                        "reason": type(error).__name__,
+                    }
+                ),
+                flush=True,
+            )
+        print(
+            json.dumps(
+                {
+                    "event": "ollama_automation_complete",
+                    "model": response.get("model"),
+                    "path": path,
+                    "structured": bool(request.get("format")),
+                    "vision": has_images(request),
+                }
+            ),
+            flush=True,
+        )
         return response
 
 
@@ -117,6 +138,7 @@ data:
             pass
 
         def reply(self, status, value, stream=False):
+            """Send one bounded JSON response and close the HTTP connection."""
             data = json.dumps(value).encode() + (b"\n" if stream else b"")
             self.send_response(status)
             self.send_header("Content-Type", "application/x-ndjson" if stream else "application/json")
@@ -126,29 +148,40 @@ data:
             self.close_connection = True
             self.wfile.write(data)
 
-        def do_GET(self):
+        def do_GET(self):  # pylint: disable=invalid-name
+            # BaseHTTPRequestHandler dispatches this exact HTTP method name.
+            """Serve only health, version and model inventory endpoints."""
             try:
                 if self.path == "/healthz":
-                    return self.reply(200, {"ok": True})
+                    self.reply(200, {"ok": True})
+                    return
                 if self.path not in {"/api/version", "/api/tags"}:
-                    return self.reply(404, {"error": "unsupported endpoint"})
+                    self.reply(404, {"error": "unsupported endpoint"})
+                    return
                 self.reply(200, upstream(self.path, timeout=10))
             except (OSError, ValueError, urllib.error.URLError):
                 self.reply(502, {"error": "inference backend unavailable"})
 
-        def do_POST(self):
+        def do_POST(self):  # pylint: disable=invalid-name
+            # BaseHTTPRequestHandler dispatches this exact HTTP method name.
+            """Validate and buffer inference without exposing management endpoints."""
             if self.path not in GENERATE | READ_POST:
-                return self.reply(404, {"error": "unsupported endpoint"})
-            if not SLOTS.acquire(blocking=False):
-                return self.reply(503, {"error": "automation capacity busy; retry later"})
+                self.reply(404, {"error": "unsupported endpoint"})
+                return
+            # A context manager would block: overload must return HTTP 503 immediately.
+            if not SLOTS.acquire(blocking=False):  # pylint: disable=consider-using-with
+                self.reply(503, {"error": "automation capacity busy; retry later"})
+                return
             try:
                 self.connection.settimeout(30)
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= MAX_BODY:
-                    return self.reply(413, {"error": "invalid request size"})
+                    self.reply(413, {"error": "invalid request size"})
+                    return
                 payload = json.loads(self.rfile.read(length))
                 if not isinstance(payload, dict):
-                    return self.reply(400, {"error": "expected JSON object"})
+                    self.reply(400, {"error": "expected JSON object"})
+                    return
                 if self.path in GENERATE:
                     response = infer(self.path, payload)
                 else:
@@ -163,4 +196,8 @@ data:
 
 
     if __name__ == "__main__":
-        ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "11435"))), Handler).serve_forever()
+        # Kubernetes Service traffic requires the pod interface; NetworkPolicy scopes access.
+        ThreadingHTTPServer(
+            ("0.0.0.0", int(os.environ.get("PORT", "11435"))),  # nosec B104
+            Handler,  # nosec B104
+        ).serve_forever()

@@ -19,7 +19,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/enricher-startup: 38bfe1c47125e1a3bab1b7f5bbc77191c7f0ca8d42c124bbdd33d33d10d6902e
+        checksum/enricher-startup: dfbf0738c31bfba4c24ecfbe2447b7a17471f2a98ae27495dde9b0bd6a0f5c27
       labels: *labels
     spec:
       automountServiceAccountToken: false

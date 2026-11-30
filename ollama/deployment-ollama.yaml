@@ -19,7 +19,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/automation-adapter: ab1da41446094bdb3e416ceac8c58f79ab90fdc7d4563fabe2ad2dfcf2c14990
+        checksum/automation-adapter: 145cb81cda746225eed03ce602e9c9efc4152f81f1212d551da533a6c47bbe69
       labels:
         app: ollama
         app.kubernetes.io/name: ollama

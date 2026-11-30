@@ -15,9 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 BOOT = ROOT / "tools/bootstrap"
 sys.path.insert(0, str(BOOT))
-SPEC = importlib.util.spec_from_file_location(
-    "custom_crons", BOOT / "prepare_custom_crons.py"
-)
+SPEC = importlib.util.spec_from_file_location("custom_crons", BOOT / "prepare_custom_crons.py")
 CUSTOM = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CUSTOM)
 sys.path.pop(0)
@@ -52,29 +50,21 @@ class CustomCronTests(unittest.TestCase):
         for job in (d for d in documents.values() if d["kind"] == "CronJob"):
             app = yaml.safe_load(
                 (
-                    ROOT
-                    / "argocd"
-                    / ("application-" + owners[job["metadata"]["name"]] + ".yaml")
+                    ROOT / "argocd" / ("application-" + owners[job["metadata"]["name"]] + ".yaml")
                 ).read_text()
             )
             source = app["spec"]["source"]
             options = source.get("directory", {})
             pattern = options.get("include", "*")
-            patterns = (
-                pattern[1:-1].split(",") if pattern.startswith("{") else [pattern]
-            )
+            patterns = pattern[1:-1].split(",") if pattern.startswith("{") else [pattern]
             pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
             refs = {v.get("configMap", {}).get("name") for v in pod.get("volumes", [])}
             for path, cm in documents.items():
                 if cm["kind"] != "ConfigMap" or cm["metadata"]["name"] not in refs:
                     continue
                 relative = Path(path).relative_to(source["path"]).as_posix()
-                self.assertTrue(
-                    any(fnmatch.fnmatchcase(relative, p) for p in patterns), path
-                )
-                self.assertFalse(
-                    fnmatch.fnmatchcase(relative, options.get("exclude", "")), path
-                )
+                self.assertTrue(any(fnmatch.fnmatchcase(relative, p) for p in patterns), path)
+                self.assertFalse(fnmatch.fnmatchcase(relative, options.get("exclude", "")), path)
 
     def test_media_uses_explicit_in_cluster_token_file(self):
         """The gate and inherited fetch must never depend on kubectl fallback."""
@@ -107,7 +97,8 @@ class CustomCronTests(unittest.TestCase):
             command.index(".dependencies-skipped"), command.index("immich -d /config login-key")
         )
         self.assertLess(
-            command.index("bookmarked_upload_probe.cjs"), command.index("immich -d /config login-key")
+            command.index("bookmarked_upload_probe.cjs"),
+            command.index("immich -d /config login-key"),
         )
         self.assertIn("75) exit 0", command)
         self.assertIn('exit "$status"', command)
@@ -118,9 +109,7 @@ class CustomCronTests(unittest.TestCase):
             )
         fetch = (BOOT / "bookmarked_job_gate.sh").read_text()
         self.assertNotIn("mastodon_startup.rb migrate", fetch)
-        self.assertIn(
-            "bundle exec ruby - schema < /cron-gate/mastodon_startup.rb", fetch
-        )
+        self.assertIn("bundle exec ruby - schema < /cron-gate/mastodon_startup.rb", fetch)
         self.assertIn("timeout -s TERM -k 1 4", fetch)
         self.assertIn(": > /work/.dependencies-skipped", fetch)
 
@@ -202,25 +191,23 @@ class CustomCronTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node.js required")
     def test_immich_outage_recovery_denial_and_deadline(self):
         """Exercise actual JS waiting code with a deterministic local clock."""
-        code = r"""
-const assert = require('node:assert/strict');
-const {wait,status} = require(process.argv[1]);
-(async () => {
- for (const [codes, expected] of [[[503,200],0],[[0],75],[[401],77],[[403],77],[[404],78]]) {
-  let time=0, calls=0;
-  const result=await wait({check:async()=>codes[Math.min(calls++,codes.length-1)],
-    budgetMs:3,intervalMs:1,now:()=>time,sleep:async ms=>{time+=ms;}});
-  assert.equal(result,expected);
-  assert.ok(time<=3);
- }
- const server=require('node:http').createServer((req,res)=>{
-   assert.equal(req.headers['x-api-key'],'fixture'); res.writeHead(302,{Location:'/ready'});res.end();
- });
- await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- try {assert.equal(await status(`http://127.0.0.1:${server.address().port}/`, 'fixture',1000),302);}
- finally {server.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
-"""
+        code = (
+            "\nconst assert = require('node:assert/strict');\nconst "
+            "{wait,status} = require(process.argv[1]);\n(async () => {\n for "
+            "(const [codes, expected] of [[[503,200],0],[[0],75],[[401],77],["
+            "[403],77],[[404],78]]) {\n  let time=0, calls=0;\n  const "
+            "result=await wait({check:async()=>codes[Math.min(calls++,codes.l"
+            "ength-1)],\n    budgetMs:3,intervalMs:1,now:()=>time,sleep:async "
+            "ms=>{time+=ms;}});\n  assert.equal(result,expected);\n  "
+            "assert.ok(time<=3);\n }\n const server=require('node:http').create"
+            "Server((req,res)=>{\n   assert.equal(req.headers['x-api-key'],'fi"
+            "xture'); res.writeHead(302,{Location:'/ready'});res.end();\n "
+            "});\n await new Promise(resolve=>server.listen(0,'127.0.0.1',reso"
+            "lve));\n try {assert.equal(await status(`http://127.0.0.1:${serve"
+            "r.address().port}/`, 'fixture',1000),302);}\n finally "
+            "{server.close();}\n})().catch(e=>{console.error(e);process.exitCo"
+            "de=1;});\n"
+        )
         result = subprocess.run(  # nosec B603
             [
                 shutil.which("node"),

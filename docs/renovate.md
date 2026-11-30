@@ -139,3 +139,12 @@ pass full Pylint, and the changed workflow/composite shell blocks parse with Bas
 The actual Kyverno audit command also accepts the manifest's installed v1.20.0
 and prepares the unchanged 2236 CEL assertions. Policies were not changed by this
 Renovate configuration task; the prior full real CEL run remains the policy check.
+
+### SeaweedFS recovery identity
+
+The SeaweedFS image declaration and `docs/bootstrap-images/images.lock.json`
+belong to the same Renovate group. The custom regex manager replaces the
+recovery row's full `reference` and separate verification `digest` atomically.
+Changing only the deployment tag/digest fails the active-core-image recovery
+test. Keep the image reference and verification digest equal; never relax that
+test to permit a stale offline recovery inventory.

@@ -42,7 +42,8 @@ spec:
             securityContext:
               runAsUser: 0
               runAsGroup: 0
-              runAsNonRoot: false
+              # Dovecot must switch/chroot to mail users; all other guards remain enforced.
+              runAsNonRoot: false  # nosemgrep: yaml.kubernetes.security.run-as-non-root-unsafe-value.run-as-non-root-unsafe-value
               privileged: false
               capabilities:
                 drop: [ALL]

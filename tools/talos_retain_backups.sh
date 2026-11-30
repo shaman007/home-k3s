@@ -11,6 +11,8 @@ prefix=home-k8s/
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # Text mode concatenates the per-page rows; sort only after all pages succeed.
+# JMESPath uses literal backticks; shell interpolation would execute them.
+# shellcheck disable=SC2016
 aws --endpoint-url "$endpoint" s3api list-objects-v2 --bucket "$bucket" --prefix "$prefix" \
   --query 'Contents[?ends_with(Key, `.snap.zst.age`) || ends_with(Key, `.snap.age`)].[LastModified,Key,ETag,Size]' \
   --output text > "$tmp/list"

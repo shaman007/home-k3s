@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import fnmatch
+from functools import partial
 import unittest
 from datetime import timedelta
 import copy
@@ -14,15 +15,20 @@ ROOT = Path(__file__).resolve().parents[1]
 class TrimCoverageTest(unittest.TestCase):
     """Verify trim-job assignment, retained exceptions, and reconciliation failures."""
 
+    # Distinct persistence and data-loss contracts need separate test methods.
+    # pylint: disable=too-many-public-methods
+
     @classmethod
     def setUpClass(cls):
         documents = list(
             yaml.safe_load_all((ROOT / "longhorn/trim-coverage-guard.yaml").read_text())
         )
         cls.guard = {"__name__": "test"}
-        exec(next(d for d in documents if d["kind"] == "ConfigMap")["data"]["guard.py"], cls.guard)
+        # Execute only the tracked ConfigMap fixture; no runtime or user-supplied code.
+        exec(next(d for d in documents if d["kind"] == "ConfigMap")["data"]["guard.py"], cls.guard)  # nosec B102  # pylint: disable=exec-used
         cls.report = {"__name__": "test"}
-        exec(
+        # Execute only the tracked ConfigMap fixture; no runtime or user-supplied code.
+        exec(  # nosec B102  # pylint: disable=exec-used
             yaml.safe_load(
                 (ROOT / "metrics/config-map-platform-health-report-scripts.yaml").read_text()
             )["data"]["platform-health-report.py"],
@@ -30,6 +36,7 @@ class TrimCoverageTest(unittest.TestCase):
         )
 
     def setUp(self):
+        """Create isolated fixtures for each test."""
         self.job = {
             "metadata": {"name": "trim-daily-a"},
             "spec": {"task": "filesystem-trim", "groups": ["trim"]},
@@ -217,16 +224,27 @@ class TrimCoverageTest(unittest.TestCase):
 
     def test_retained_detached_bindings(self):
         """Exact detached bindings skip writes; replacements and attachments do not."""
-        self.assertEqual(self.guard["RETAINED_DETACHED_PVCS"], self.report["RETAINED_DETACHED_PVCS"])
+        self.assertEqual(
+            self.guard["RETAINED_DETACHED_PVCS"], self.report["RETAINED_DETACHED_PVCS"]
+        )
         for (namespace, name), binding in self.guard["RETAINED_DETACHED_PVCS"].items():
-            pvc = {"metadata": {"namespace": namespace, "name": name},
-                   "spec": {"storageClassName": "longhorn", "volumeName": binding}}
-            volume = {"metadata": {"name": binding}, "status": {"state": "detached",
-                      "kubernetesStatus": {"namespace": namespace, "pvcName": name}}}
+            pvc = {
+                "metadata": {"namespace": namespace, "name": name},
+                "spec": {"storageClassName": "longhorn", "volumeName": binding},
+            }
+            volume = {
+                "metadata": {"name": binding},
+                "status": {
+                    "state": "detached",
+                    "kubernetesStatus": {"namespace": namespace, "pvcName": name},
+                },
+            }
 
-            def api(path, patch=None):
+            def api(pvc, _path, patch=None):
                 self.assertIsNone(patch)
                 return pvc
+
+            api = partial(api, pvc)
 
             self.guard["repair_volume"](api, volume, [self.job])
             self.assertTrue(self.check(pvcs=[pvc], volumes=[volume])["passed"])
@@ -250,26 +268,48 @@ class TrimCoverageTest(unittest.TestCase):
         """Retained bindings are exempt; active or replacement data remains covered."""
         self.assertEqual(self.guard["RETAINED_OPENBAO_PVCS"], self.report["RETAINED_OPENBAO_PVCS"])
         for name, binding in self.guard["RETAINED_OPENBAO_PVCS"].items():
-            pvc = {"metadata": {"namespace": "openbao", "name": name, "resourceVersion": "2",
-                                "labels": {"openbao-recovery-generation": "legacy-20261116",
-                                           "recurring-job.longhorn.io/source": "enabled",
-                                           "recurring-job.longhorn.io/backup-daily-retain31-c": "enabled"}},
-                   "spec": {"storageClassName": "longhorn", "volumeName": binding}}
-            volume = {"metadata": {"name": binding, "resourceVersion": "1"},
-                      "status": {"state": "detached", "kubernetesStatus": {
-                          "namespace": "openbao", "pvcName": name}}}
+            pvc = {
+                "metadata": {
+                    "namespace": "openbao",
+                    "name": name,
+                    "resourceVersion": "2",
+                    "labels": {
+                        "openbao-recovery-generation": "legacy-20261116",
+                        "recurring-job.longhorn.io/source": "enabled",
+                        "recurring-job.longhorn.io/backup-daily-retain31-c": "enabled",
+                    },
+                },
+                "spec": {"storageClassName": "longhorn", "volumeName": binding},
+            }
+            volume = {
+                "metadata": {"name": binding, "resourceVersion": "1"},
+                "status": {
+                    "state": "detached",
+                    "kubernetesStatus": {"namespace": "openbao", "pvcName": name},
+                },
+            }
             original = copy.deepcopy(pvc)
 
-            def api(_path, patch=None):
+            def api(pvc, _path, patch=None):
                 self.assertIsNone(patch, "retained PVC or volume must never be patched")
                 return pvc
+
+            api = partial(api, pvc)
 
             self.guard["repair_volume"](api, volume, [self.job])
             self.assertEqual(original, pvc)
             result = self.check(pvcs=[pvc], volumes=[volume])
             self.assertTrue(result["passed"])
             self.assertEqual("pvc_trim_retained_exception", result["details"][0]["value_name"])
-            for fault in ("attached", "binding", "generation", "namespace", "storage", "name", "missing"):
+            for fault in (
+                "attached",
+                "binding",
+                "generation",
+                "namespace",
+                "storage",
+                "name",
+                "missing",
+            ):
                 with self.subTest(name=name, fault=fault):
                     changed, disk = copy.deepcopy(pvc), copy.deepcopy(volume)
                     if fault == "attached":
@@ -288,15 +328,19 @@ class TrimCoverageTest(unittest.TestCase):
                         disk = {}
                     for code in (self.guard, self.report):
                         self.assertFalse(code["retained_openbao"](changed, disk))
-                    self.assertFalse(self.check(pvcs=[changed], volumes=[disk] if disk else [])["passed"])
+                    self.assertFalse(
+                        self.check(pvcs=[changed], volumes=[disk] if disk else [])["passed"]
+                    )
             volume["status"]["state"] = "attached"
             writes = []
 
-            def active_api(path, patch=None):
+            def active_api(writes, pvc, path, patch=None):
                 if patch is not None:
                     writes.append(path)
                     return {}
                 return pvc
+
+            active_api = partial(active_api, writes, pvc)
 
             self.guard["repair_volume"](active_api, volume, [self.job])
             self.assertEqual(2, len(writes))

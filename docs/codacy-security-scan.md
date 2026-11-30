@@ -220,3 +220,48 @@ and other tests keep that rule. Callable callbacks must use `Callable` annotatio
 not `object`, so Pylint can distinguish intended calls from genuine type errors.
 A clean local gate does not establish remote Codacy reconciliation or eliminate
 its historical multiline duplicate-attribution defect.
+
+## November 30 remediation boundaries
+
+The initial GitHub inventory contained 613 open findings: 549 Python lint,
+55 Bandit, six Opengrep, two CodeQL and one ShellCheck. Remote closure requires
+publishing the matching source and completing fresh analysis on that revision;
+a clean local analyzer does not close GitHub alerts.
+
+The remediation formats and documents the affected utilities and tests, splits
+security-policy generation and recovery reconciliation into focused helpers,
+binds loop fixture state explicitly, parameterizes recovery SQL, preserves
+canary checks under Python optimization, and prevents recovery exception text
+from becoming a credential logging channel. Credential-bearing recovery and
+retention HTTP requests reject redirects. Read-only monitoring commands resolve
+kubectl outside ambient PATH and use a finite deadline. Generated source
+ConfigMaps and rollout checksums must be published together with their source.
+
+Exceptions remain local to reviewed operations. Bandit annotations identify
+synthetic credential markers, private pod-owned emptyDir mount paths, fixed
+loopback fixture traffic, explicitly selected local test executables and bounded
+shell-free command execution. Pylint exceptions cover required HTTP dispatch
+names, the pinned upstream summary callback, manifest/dashboard DSL signatures
+and continuous end-to-end sensor fixtures. Other findings and the
+incomplete-analysis safeguards remain enabled.
+
+Two existing deployment requirements have exact Opengrep exceptions:
+
+- `image-builder/cron-job-podman-builder.yaml`: privileged overlay Podman is
+  already an explicit exception in [the builder runbook](../image-builder/README.md).
+  Its host-level privilege risk remains; rootless operation and dedicated-node
+  isolation have not been proven by this remediation. The existing workload
+  network policy and absence of an API token are retained.
+- `mail/cron-job-rspamd-spam-trainer.yaml`: Dovecot starts as UID 0 to switch
+  users and chroot for mailbox processing. It retains `privileged: false`,
+  `allowPrivilegeEscalation: false`, a read-only root filesystem and `drop: ALL`
+  with only its explicit required capabilities. This does not approve other
+  root containers or grant additional capabilities.
+
+CodeQL alert **9299** points to writing deliberately fabricated audit events to
+an isolated temporary input file. `FABRICATED-SECRET-MARKER` is public test data,
+used to verify that the shipped collector removes payloads before delivery.
+Removing that input would remove the privacy regression test. The owner authorized its individual false-positive disposition on November 30;
+GitHub returned `dismissed` with reason `false positive`, verified by read-back.
+The test and CodeQL query remain enabled. Reopen if real data is introduced or
+the output leaves the owned temporary directory.

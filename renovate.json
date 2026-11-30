@@ -74,13 +74,43 @@
         "/^tools\\/generate_backup_retention\\.py$/"
       ],
       "matchStrings": [
-        "'(?<depName>harbor\\.andreybondarenko\\.com/dockerhub/amazon/aws-cli)@(?<currentDigest>sha256:[a-f0-9]{64})'"
+        "[\"'](?<depName>harbor\\.andreybondarenko\\.com/dockerhub/amazon/aws-cli)@(?<currentDigest>sha256:[a-f0-9]{64})[\"']"
       ],
       "datasourceTemplate": "docker",
       "currentValueTemplate": "latest"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the SeaweedFS bootstrap reference and verification digest atomically",
+      "managerFilePatterns": [
+        "/^docs\\/bootstrap-images\\/images\\.lock\\.json$/"
+      ],
+      "matchStrings": [
+        "\"reference\":\\s*\"docker\\.io/chrislusf/seaweedfs:(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[a-f0-9]{64})\",\\s*\"digest\":\\s*\"sha256:[a-f0-9]{64}\""
+      ],
+      "depNameTemplate": "docker.io/chrislusf/seaweedfs",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "\"reference\": \"docker.io/chrislusf/seaweedfs:{{newValue}}@{{newDigest}}\",\n      \"digest\": \"{{newDigest}}\""
     }
   ],
   "packageRules": [
+    {
+      "description": "Keep SeaweedFS deployment and bootstrap recovery identities in the same PR",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "docker.io/chrislusf/seaweedfs"
+      ],
+      "matchFileNames": [
+        "seaweedfs/deployment-seaweedfs-s3.yaml",
+        "docs/bootstrap-images/images.lock.json"
+      ],
+      "groupName": "SeaweedFS image and recovery inventory",
+      "groupSlug": "seaweedfs-image-recovery",
+      "pinDigests": true
+    },
     {
       "description": "Update both private Traefik image declarations in the same PR",
       "matchDatasources": [

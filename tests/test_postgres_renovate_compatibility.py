@@ -27,6 +27,7 @@ def policy(path, package):
 
 
 def permits(rule, tag):
+    """Check a candidate tag against the deliberate major-version boundary."""
     expression = rule["allowedVersions"]
     if not (expression.startswith("/") and expression.endswith("/")):
         raise AssertionError("Expected an explicit compatibility regex")
@@ -34,14 +35,18 @@ def permits(rule, tag):
 
 
 class PostgreSQLCompatibilityTests(unittest.TestCase):
+    """Exercise PostgreSQLCompatibility behavior."""
+
     def test_aliased_images_match_dependency_names(self):
         """Registry aliases change packageName; Harbor selectors must use depName."""
         config = json.loads((ROOT / "renovate.json").read_text())
         for rule in config["packageRules"]:
             for package in rule.get("matchPackageNames", []):
                 for alias in config["registryAliases"]:
-                    self.assertFalse(package.startswith(alias + "/"),
-                                     f"Aliased image must use matchDepNames: {package}")
+                    self.assertFalse(
+                        package.startswith(alias + "/"),
+                        f"Aliased image must use matchDepNames: {package}",
+                    )
 
     def test_mariadb_allows_minor_and_patch_updates_within_current_major(self):
         """Keep 13.0.2 and allow 13.Y.Z for the database and its clients."""
@@ -81,6 +86,7 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
             self.assertTrue(rule["ignoreUnstable"])
 
     def test_postgis_disallows_pg19_for_both_image_families(self):
+        """Verify postgis disallows pg19 for both image families."""
         source = (ROOT / "dawarich/stateful-set-dawarich-postgres.yaml").read_text()
         major = int(re.search(r"/(?:postgis|postgis/postgis):(\d+)", source)[1])
         for package in (
@@ -95,6 +101,7 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
             self.assertFalse(permits(rule, "19rc2-3.7"))
 
     def test_immich_requires_a_supported_vector_image(self):
+        """Verify immich requires a supported vector image."""
         package = "harbor.andreybondarenko.com/github/immich-app/postgres"
         rule = policy("immich/stateful-set-immich-postgres.yaml", package)
         source = (ROOT / "immich/stateful-set-immich-postgres.yaml").read_text()
@@ -105,6 +112,7 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
         self.assertFalse(permits(rule, "19rc2-vectorchord1.1.1"))
 
     def test_documentdb_major_is_capped_and_pair_requires_review(self):
+        """Verify documentdb major is capped and pair requires review."""
         package = "harbor.andreybondarenko.com/github/ferretdb/postgres-documentdb"
         rule = policy("your-spotify/stateful-set-ferretdb-postgres.yaml", package)
         self.assertTrue(permits(rule, "17-0.107.0-ferretdb-2.7.0"))
@@ -114,7 +122,9 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
         paired = [r for r in rules if r.get("groupName") == "FerretDB and DocumentDB compatibility"]
         self.assertEqual(len(paired), 1)
         self.assertIn(package, paired[0]["matchDepNames"])
-        self.assertIn("harbor.andreybondarenko.com/github/ferretdb/ferretdb", paired[0]["matchDepNames"])
+        self.assertIn(
+            "harbor.andreybondarenko.com/github/ferretdb/ferretdb", paired[0]["matchDepNames"]
+        )
         self.assertFalse(paired[0]["automerge"])
 
     def test_harbor_bundled_database_stays_on_the_reviewed_chart_series(self):

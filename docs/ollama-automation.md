@@ -60,6 +60,12 @@ Use `--only logs` or `--only fallback` with a distinct `--name` for a focused
 rerun after a failed check. This avoids repeating already verified application
 checks or competing for the same model runner.
 
+The logs-check canary loads `/canary-scripts/logs-check.py` from the read-only
+`logs-check-scripts` ConfigMap. Publish/reconcile that source before running a
+canary for a source change; it no longer executes Python supplied through an
+environment variable. Canary checks raise explicitly and remain active with
+Python optimization enabled.
+
 With authorization to run cluster canaries, create that Job using `kubectl create`.
 It uses the application's pinned images, synthetic input and an in-memory
 Bastioncam database. It mounts no production PVC, application credentials or

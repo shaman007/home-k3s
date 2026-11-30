@@ -4,7 +4,9 @@ import copy
 import json
 from pathlib import Path
 import shutil
-import subprocess  # nosec B404 -- local Kyverno CLI, no cluster access
+
+# local Kyverno CLI, no cluster access
+import subprocess  # nosec B404
 import tempfile
 import unittest
 
@@ -19,6 +21,8 @@ from tools.monitoring.generate_privileged_audit_exceptions import (
     ROOT,
 )
 
+KYVERNO = shutil.which("kyverno", path=f"{Path.home()}/.local/bin:/usr/local/bin:/usr/bin:/bin")
+
 ENTRIES = json.loads(CATALOG.read_text())["entries"]
 
 
@@ -27,9 +31,7 @@ def cel_dynamic(value):
     if isinstance(value, dict):
         return (
             "{"
-            + ",".join(
-                json.dumps(k) + ":dyn(" + cel_dynamic(v) + ")" for k, v in value.items()
-            )
+            + ",".join(json.dumps(k) + ":dyn(" + cel_dynamic(v) + ")" for k, v in value.items())
             + "}"
         )
     if isinstance(value, list):
@@ -38,6 +40,7 @@ def cel_dynamic(value):
 
 
 def pod(entry, case="positive"):
+    """Build a synthetic controller-owned Pod from a reviewed entry."""
     labels = {entry.get("appLabel", "app"): entry["app"]}
     owner = dict(entry["owner"], controller=True)
     prefix = entry["podPrefix"]
@@ -62,10 +65,11 @@ def pod(entry, case="positive"):
 
 
 class PrivilegedAuditGenerationTests(unittest.TestCase):
+    """Exercise PrivilegedAuditGeneration behavior."""
+
     def test_generated_policy_matches_reviewed_catalog(self):
-        self.assertEqual(
-            documents(ENTRIES), list(yaml.safe_load_all(OUTPUT.read_text()))
-        )
+        """Verify generated policy matches reviewed catalog."""
+        self.assertEqual(documents(ENTRIES), list(yaml.safe_load_all(OUTPUT.read_text())))
         text = (ROOT / "kubernetes-audit/config-map-audit-alloy.yaml").read_text()
         self.assertEqual(
             render_alloy(ENTRIES), text[text.index(START) : text.index(END) + len(END)]
@@ -86,11 +90,12 @@ class PrivilegedAuditGenerationTests(unittest.TestCase):
                 self.assertTrue(entry["revisionHash"])
 
 
-@unittest.skipUnless(
-    shutil.which("kyverno"), "install Kyverno CLI for native CEL tests"
-)
+@unittest.skipUnless(KYVERNO, "install Kyverno CLI for native CEL tests")
 class PrivilegedAuditCELTests(unittest.TestCase):
+    """Exercise PrivilegedAuditCEL behavior."""
+
     def evaluate(self, resources, actor, expected, update_old=None, unnamed=False):
+        """Evaluate the shipped observation marker using offline CEL assertions."""
         policy, binding = documents(ENTRIES)
         if unnamed:
             # Preserve fixture names for Kyverno reports while evaluating the
@@ -108,22 +113,17 @@ class PrivilegedAuditCELTests(unittest.TestCase):
             variable = policy["spec"]["variables"][-1]
             expression = variable["expression"].replace("request.operation", '"UPDATE"')
             variable["expression"] = (
-                "[dyn("
-                + cel_dynamic(update_old)
-                + ")].map(oldObject, "
-                + expression
-                + ")[0]"
+                "[dyn(" + cel_dynamic(update_old) + ")].map(oldObject, " + expression + ")[0]"
             )
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             (tmp / "policy.yaml").write_text(yaml.safe_dump_all([policy, binding]))
             (tmp / "pods.yaml").write_text(yaml.safe_dump_all(resources))
-            (tmp / "user.yaml").write_text(
-                yaml.safe_dump({"userInfo": {"username": actor}})
-            )
-            result = subprocess.run(
+            (tmp / "user.yaml").write_text(yaml.safe_dump({"userInfo": {"username": actor}}))
+            result = subprocess.run(  # nosec B603
+                # Trusted installed Kyverno, local YAML inputs, fixed offline apply argv.
                 [
-                    "kyverno",
+                    KYVERNO,
                     "apply",
                     str(tmp / "policy.yaml"),
                     "--resource",
@@ -135,21 +135,20 @@ class PrivilegedAuditCELTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 timeout=60,
+                check=False,
             )
             self.assertIn(result.returncode, [0, 1], result.stdout + result.stderr)
             output = result.stdout
             self.assertIn("apiVersion:", output, (output + result.stderr)[-6000:])
             report = yaml.safe_load(output[output.index("apiVersion:") :])
-            self.assertEqual(
-                0, report["summary"]["error"], (output + result.stderr)[-6000:]
-            )
-            actual = {
-                r["resources"][0]["name"]: r["result"]
-                for r in report.get("results", [])
-            }
+            self.assertEqual(0, report["summary"]["error"], (output + result.stderr)[-6000:])
+            actual = {r["resources"][0]["name"]: r["result"] for r in report.get("results", [])}
             self.assertEqual(expected, actual, (output + result.stderr)[-6000:])
 
     def test_creation_shapes_and_security_boundaries(self):
+        """Verify creation shapes and security boundaries."""
+        # One live fixture validates event ordering, delivery and redaction together.
+        # pylint: disable=too-many-branches
         for entry in ENTRIES:
             with self.subTest(profile=entry["id"]):
                 resources = [pod(entry)]
@@ -229,9 +228,9 @@ class PrivilegedAuditCELTests(unittest.TestCase):
                             {"name": "host-root", "hostPath": {"path": "/"}}
                         )
                     elif mutation == "security":
-                        s["containers"][0].setdefault("securityContext", {})[
-                            "capabilities"
-                        ] = {"add": ["SYS_ADMIN"]}
+                        s["containers"][0].setdefault("securityContext", {})["capabilities"] = {
+                            "add": ["SYS_ADMIN"]
+                        }
                     elif mutation == "pod-name":
                         p["metadata"]["name"] = "other-workload"
                         p["metadata"]["generateName"] = entry["podPrefix"]
@@ -254,6 +253,7 @@ class PrivilegedAuditCELTests(unittest.TestCase):
                 self.evaluate([p], "admin", {p["metadata"]["name"]: "fail"})
 
     def test_builder_job_identity_and_future_runs(self):
+        """Verify builder job identity and future runs."""
         entry = next(e for e in ENTRIES if e["id"] == "podman-builder")
         resources = []
         expected = {}
@@ -284,19 +284,25 @@ class PrivilegedAuditCELTests(unittest.TestCase):
         bad = pod(entry, "wrong-generated")
         bad["metadata"]["generateName"] = entry["podPrefix"]
         self.evaluate(
-            [good, bad], entry["createActor"],
+            [good, bad],
+            entry["createActor"],
             {good["metadata"]["name"]: "pass", bad["metadata"]["name"]: "fail"},
             unnamed=True,
         )
 
     def check_metadata_update(self, profile):
+        """Verify metadata updates pass while specification changes remain visible."""
         entry = next(e for e in ENTRIES if e["id"] == profile)
         original = pod(entry)
         good = copy.deepcopy(original)
-        good["metadata"]["name"] = original["metadata"]["name"].removesuffix("positive") + "metadata"
+        good["metadata"]["name"] = (
+            original["metadata"]["name"].removesuffix("positive") + "metadata"
+        )
         good["metadata"]["labels"]["longhorn.io/test-metadata"] = "true"
         changed = copy.deepcopy(original)
-        changed["metadata"]["name"] = original["metadata"]["name"].removesuffix("positive") + "spec-change"
+        changed["metadata"]["name"] = (
+            original["metadata"]["name"].removesuffix("positive") + "spec-change"
+        )
         changed["spec"]["containers"][0]["resources"] = {"requests": {"memory": "64Mi"}}
         # Resource changes do not alter security-shape matching, but must still fail
         # the exact old/new Pod spec equality required for update suppression.
@@ -308,7 +314,9 @@ class PrivilegedAuditCELTests(unittest.TestCase):
         )
 
     def test_longhorn_only_metadata_update_is_reviewed(self):
+        """Verify longhorn only metadata update is reviewed."""
         self.check_metadata_update("longhorn-manager")
 
     def test_builder_only_metadata_update_is_reviewed(self):
+        """Verify builder only metadata update is reviewed."""
         self.check_metadata_update("podman-builder")

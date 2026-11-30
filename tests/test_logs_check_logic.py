@@ -29,7 +29,8 @@ class LogsCheckLogicTest(unittest.TestCase):
     def setUp(self):
         """Execute the compiled script in a fresh namespace for each test."""
         self.report = {"__name__": "test"}
-        exec(self.code, self.report)
+        # Execute only the tracked ConfigMap fixture; no runtime or user-supplied code.
+        exec(self.code, self.report)  # nosec B102  # pylint: disable=exec-used
 
     def entry(self, line, pod="sidekiq-one", ts="2026-10-30T03:00:00+00:00"):
         """Build a log entry with default workload and timestamp metadata."""
@@ -400,7 +401,9 @@ class LogCollectionHistoryTests(LogsCheckLogicTest):
         def analyst(_system, _prompt, **kwargs):
             calls.append(kwargs.get("model", "default"))
             if kwargs.get("output_format"):
-                return json.dumps({"observations": "Evidence reviewed", "next_action": "Inspect connections"})
+                return json.dumps(
+                    {"observations": "Evidence reviewed", "next_action": "Inspect connections"}
+                )
             return "Evidence reviewed"
 
         self.report["call_ollama"] = analyst
@@ -442,7 +445,7 @@ class LogCollectionHistoryTests(LogsCheckLogicTest):
         """Preserve final-answer budgets and expose the model that actually answered."""
         calls = []
 
-        def backend(url, **kwargs):
+        def backend(_url, **kwargs):
             calls.append(kwargs["payload"])
             return {"model": "gpt-oss:20b", "message": {"content": "Evidence reviewed"}}
 
@@ -453,20 +456,29 @@ class LogCollectionHistoryTests(LogsCheckLogicTest):
         self.assertEqual("gpt-oss:20b", self.report["OLLAMA_CALL_HISTORY"][0]["actual_model"])
 
     def test_truncated_analyst_answer_is_rejected(self):
-        self.report["http_json"] = lambda *a, **k: {"done_reason": "length", "message": {"content": "partial"}}
+        """Verify truncated analyst answer is rejected."""
+        self.report["http_json"] = lambda *a, **k: {
+            "done_reason": "length",
+            "message": {"content": "partial"},
+        }
         with self.assertRaisesRegex(RuntimeError, "incomplete"):
             self.report["call_ollama"]("system", "data")
 
     def test_invalid_final_schema_does_not_claim_complete_analysis(self):
         """A JSON envelope alone does not prove usable final analyst notes."""
         self.report["call_ollama"] = lambda *a, **k: (
-            '{"observations":[],"next_action":17}' if k.get("output_format") else "Observed connection error"
+            '{"observations":[],"next_action":17}'
+            if k.get("output_format")
+            else "Observed connection error"
         )
         preflight = {}
         start = datetime(2026, 11, 1, tzinfo=ZoneInfo("UTC"))
         with self.assertRaisesRegex(RuntimeError, "JSON schema"):
             self.report["analyze_logs_with_ollama"](
-                start, start + timedelta(days=1), preflight, "",
+                start,
+                start + timedelta(days=1),
+                preflight,
+                "",
                 {"real_fault_candidates": [self.entry("remaining connection slots are reserved")]},
             )
         self.assertFalse(preflight["analyst_execution"]["ok"])

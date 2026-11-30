@@ -5,7 +5,7 @@ from functools import partial
 import importlib.util
 import json
 import io
-import subprocess
+import subprocess  # nosec B404
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -374,6 +374,7 @@ class MediaFixtureVerificationTests(unittest.TestCase):
     """Reject cache success when revocation, integrity or bypass checks disagree."""
 
     def setUp(self):
+        """Create isolated fixtures for each test."""
         spec = importlib.util.spec_from_file_location(
             "media_verification", assets.ROOT / "tools/check_mastodon_media_cache.py"
         )

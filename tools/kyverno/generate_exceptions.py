@@ -480,39 +480,51 @@ FRR_ROUTING_GUARDS = {
 }
 
 
+def validate_frr_capability_rule(entry, name, rule, key):
+    """Validate the reviewed FRR routing capability and image identity together."""
+    if key != ("metallb-system", "metallb-frr-k8s", "frr"):
+        raise AssertionError
+    if entry["kind"] != "DaemonSet":
+        raise AssertionError
+    if set(rule) != {"image", "requireFrrRouting"}:
+        raise AssertionError
+    if rule["requireFrrRouting"] is not True:
+        raise AssertionError
+    if entry["requiredGuards"]["containers"][name] != FRR_ROUTING_GUARDS:
+        raise AssertionError
+    if not (
+        entry["policies"]["require-run-as-nonroot"]["containers"][name]["image"] == rule["image"]
+    ):
+        raise AssertionError
+    if image_repository(rule["image"]) != "quay.io/frrouting/frr":
+        raise AssertionError
+
+
+def validate_speaker_capability_rule(name, rule):
+    """Retain only the exact speaker NET_RAW capability contract."""
+    if not name == "speaker":
+        raise AssertionError
+    if not set(rule) == {
+        "image",
+        "capabilities",
+        "runAsUser",
+        "allowPrivilegeEscalation",
+    }:
+        raise AssertionError
+    if not (rule["capabilities"] == ["NET_RAW"] and rule["runAsUser"] == 0):
+        raise AssertionError
+    if rule["allowPrivilegeEscalation"] is not False:
+        raise AssertionError
+
+
 def validate_main_capability_rule(entry, name, rule):
     """Require the exact reviewed speaker or application capability contract."""
     if is_speaker(entry):
-        if not name == "speaker":
-            raise AssertionError
-        if not set(rule) == {
-            "image",
-            "capabilities",
-            "runAsUser",
-            "allowPrivilegeEscalation",
-        }:
-            raise AssertionError
-        if not (rule["capabilities"] == ["NET_RAW"] and rule["runAsUser"] == 0):
-            raise AssertionError
-        if rule["allowPrivilegeEscalation"] is not False:
-            raise AssertionError
+        validate_speaker_capability_rule(name, rule)
         return
     key = (entry["namespace"], entry["name"], name)
     if rule.get("requireFrrRouting"):
-        if not (key == ("metallb-system", "metallb-frr-k8s", "frr")):
-            raise AssertionError
-        if not (entry["kind"] == "DaemonSet"):
-            raise AssertionError
-        if not (set(rule) == {"image", "requireFrrRouting"}):
-            raise AssertionError
-        if not (rule["requireFrrRouting"] is True):
-            raise AssertionError
-        if not (entry["requiredGuards"]["containers"][name] == FRR_ROUTING_GUARDS):
-            raise AssertionError
-        if not (entry["policies"]["require-run-as-nonroot"]["containers"][name]["image"] == rule["image"]):
-            raise AssertionError
-        if not (image_repository(rule["image"]) == "quay.io/frrouting/frr"):
-            raise AssertionError
+        validate_frr_capability_rule(entry, name, rule, key)
         return
     expected_kind = "Deployment"
     if key[:2] == ("metallb-system", "metallb-frr-k8s"):

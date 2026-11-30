@@ -20,6 +20,7 @@ class CapabilityExceptionScopeTests(unittest.TestCase):
     """Reject capability exceptions outside the reviewed helper-container contract."""
 
     def setUp(self):
+        """Create isolated fixtures for each test."""
         catalog = json.loads((ROOT / "kyverno/exception-catalog.json").read_text())
         self.catalog = {
             **catalog,
@@ -72,6 +73,7 @@ class ApplicationCapabilityExceptionScopeTests(unittest.TestCase):
     """Restrict application capability exceptions to reviewed workload identities."""
 
     def setUp(self):
+        """Create isolated fixtures for each test."""
         catalog = json.loads((ROOT / "kyverno/exception-catalog.json").read_text())
         self.entries = [
             copy.deepcopy(e)
@@ -146,6 +148,7 @@ class PrivilegedRuntimeExceptionTests(unittest.TestCase):
     """Reject privileged runtime exceptions for unreviewed workload roles."""
 
     def setUp(self):
+        """Create isolated fixtures for each test."""
         self.catalog = json.loads((ROOT / "kyverno/exception-catalog.json").read_text())
         self.entries = [
             e
@@ -186,6 +189,7 @@ class CompanionGuardContractTests(unittest.TestCase):
     """Require reviewed companion roles and recognized security guard fields."""
 
     def setUp(self):
+        """Create isolated fixtures for each test."""
         self.catalog = json.loads((ROOT / "kyverno/exception-catalog.json").read_text())
         self.entries = [e for e in self.catalog["entries"] if e.get("requiredGuards")]
 
@@ -212,7 +216,11 @@ class CompanionGuardContractTests(unittest.TestCase):
 
     def test_reviewed_gpu_companions_are_constraints_not_exception_roles(self):
         """Keep reviewed GPU companion constraints outside the exception-role inventory."""
-        entries = [e for e in self.entries if e.get("reviewedCompanions") and e["namespace"] == "gpu-operator"]
+        entries = [
+            e
+            for e in self.entries
+            if e.get("reviewedCompanions") and e["namespace"] == "gpu-operator"
+        ]
         self.assertEqual(len(entries), 2)
         for e in entries:
             helper = "config-manager-init"
@@ -334,6 +342,7 @@ class RoutingCapabilityExceptionTests(unittest.TestCase):
     """Keep routing exceptions bound to the exact reviewed daemon and guarded companions."""
 
     def test_reject_unreviewed_routing_contracts(self):
+        """Verify reject unreviewed routing contracts."""
         catalog = json.loads((ROOT / "kyverno/exception-catalog.json").read_text())
         original = next(e for e in catalog["entries"] if e["name"] == "metallb-frr-k8s")
         list(gen.generate({**catalog, "entries": [original]}))
@@ -345,7 +354,9 @@ class RoutingCapabilityExceptionTests(unittest.TestCase):
             elif mutation == "image":
                 rule["image"] = "registry.invalid/routing:1"
             elif mutation == "role":
-                e["policies"][CAP]["containers"]["other"] = e["policies"][CAP]["containers"].pop("frr")
+                e["policies"][CAP]["containers"]["other"] = e["policies"][CAP]["containers"].pop(
+                    "frr"
+                )
             elif mutation == "guards":
                 e["requiredGuards"]["containers"]["frr"]["allowPrivilegeEscalation"] = True
             else:

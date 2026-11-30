@@ -13,8 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BookmarkedMediaFailureTest(unittest.TestCase):
     """Exercise incomplete and failed media processing without hiding errors."""
+
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        """Create isolated fixtures for each test."""
+        # unittest cleanup owns this directory even if setUp or a test raises.
+        self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.bin = self.root / "bin"
@@ -41,7 +44,8 @@ class BookmarkedMediaFailureTest(unittest.TestCase):
 
     def execute(self, script):
         """Run a shell fragment with fixture commands and capture its result."""
-        return subprocess.run(
+        return subprocess.run(  # nosec B603
+            # Execute tracked shell fragments against owned fake commands and fixture files.
             ["/bin/sh", "-c", script],
             check=False,
             env=self.env,
@@ -93,18 +97,18 @@ class BookmarkedMediaFailureTest(unittest.TestCase):
 
     def test_runtime_does_not_install_executables(self):
         """Normal jobs must not create upper-layer tools that trigger Falco."""
-        job = yaml.safe_load((ROOT / 'mastodon/cron-job-bookmarked-media-sync.yaml').read_text())
-        pod = job['spec']['jobTemplate']['spec']['template']['spec']
-        self.assertTrue(pod['securityContext']['runAsNonRoot'])
-        self.assertEqual(65534, pod['securityContext']['runAsUser'])
-        self.assertEqual(65534, pod['securityContext']['fsGroup'])
-        for container in pod['initContainers'] + pod['containers']:
-            self.assertIn('/library/bookmarked-media-sync:', container['image'])
-            self.assertNotIn('apk add', container['command'][-1])
-            self.assertNotIn('npm install', container['command'][-1])
+        job = yaml.safe_load((ROOT / "mastodon/cron-job-bookmarked-media-sync.yaml").read_text())
+        pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+        self.assertTrue(pod["securityContext"]["runAsNonRoot"])
+        self.assertEqual(65534, pod["securityContext"]["runAsUser"])
+        self.assertEqual(65534, pod["securityContext"]["fsGroup"])
+        for container in pod["initContainers"] + pod["containers"]:
+            self.assertIn("/library/bookmarked-media-sync:", container["image"])
+            self.assertNotIn("apk add", container["command"][-1])
+            self.assertNotIn("npm install", container["command"][-1])
         source = self.upload_script()
-        for executable in ['apk', 'npm']:
-            self.stub(executable, 'exit 97')
+        for executable in ["apk", "npm"]:
+            self.stub(executable, "exit 97")
         self.assertEqual(0, self.execute(source).returncode)
 
     def test_face_detection_uses_separate_job_key(self):
@@ -114,8 +118,12 @@ class BookmarkedMediaFailureTest(unittest.TestCase):
         for container in pod["initContainers"]:
             self.assertNotIn("IMMICH_JOB_API_KEY", [e["name"] for e in container["env"]])
         env = {e["name"]: e for e in pod["containers"][0]["env"]}
-        self.assertEqual("IMMICH_JOB_API_KEY", env["IMMICH_JOB_API_KEY"]["valueFrom"]["secretKeyRef"]["key"])
-        self.assertEqual("IMMICH_API_KEY", env["IMMICH_API_KEY"]["valueFrom"]["secretKeyRef"]["key"])
+        self.assertEqual(
+            "IMMICH_JOB_API_KEY", env["IMMICH_JOB_API_KEY"]["valueFrom"]["secretKeyRef"]["key"]
+        )
+        self.assertEqual(
+            "IMMICH_API_KEY", env["IMMICH_API_KEY"]["valueFrom"]["secretKeyRef"]["key"]
+        )
         source = self.upload_script()
         captured = self.root / "queue-request"
         self.stub("curl", 'printf "%s\\n" "$@" > "' + str(captured) + '"')
@@ -147,7 +155,8 @@ class BookmarkedMediaFailureTest(unittest.TestCase):
         return (
             self.scripts["apply-immich-descriptions.sh"]
             .replace("/work", str(work))
-            .replace("/tmp/immich-description-sync", str(self.root / "descriptions"))
+            # Replace production path with an owned TemporaryDirectory fixture.
+            .replace("/tmp/immich-description-sync", str(self.root / "descriptions"))  # nosec B108
         )
 
     def test_bulk_lookup_http_failure_is_not_hidden_by_jq(self):

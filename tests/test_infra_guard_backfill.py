@@ -26,6 +26,7 @@ class InfrastructureGuardTests(unittest.TestCase):
     """Exercise exact workload scope, preflight failures, and guarded infrastructure backfill."""
 
     def setUp(self):
+        """Create isolated fixtures for each test."""
         self.catalog = json.loads((ROOT / "infra-guards/catalog.json").read_text())
         self.entries = self.catalog["entries"]
 
@@ -77,9 +78,16 @@ class InfrastructureGuardTests(unittest.TestCase):
                 "longhorn-driver-deployer",
                 "wait-longhorn-manager",
                 "config-manager-init",
-                "frr-k8s-statuscleaner", "controller", "frr", "reloader",
-                "frr-metrics", "frr-status", "cp-frr-files", "cp-reloader",
-                "cp-metrics", "cp-frr-status",
+                "frr-k8s-statuscleaner",
+                "controller",
+                "frr",
+                "reloader",
+                "frr-metrics",
+                "frr-status",
+                "cp-frr-files",
+                "cp-reloader",
+                "cp-metrics",
+                "cp-frr-status",
             },
         )
         self.assertEqual(sum(len(e["targets"]) for e in self.entries), 15)
@@ -328,11 +336,16 @@ class InfrastructureGuardTests(unittest.TestCase):
             self.assertEqual(targets[name]["runAsUser"], 100)
             self.assertEqual(targets[name]["runAsGroup"], 102)
             self.assertEqual(targets[name]["capabilities"], {"drop": ["ALL"]})
-        self.assertEqual(targets["reloader"]["capabilities"],
-                         {"drop": ["ALL"], "add": ["DAC_OVERRIDE"]})
-        self.assertEqual(targets["frr"]["capabilities"],
-                         {"add": ["NET_ADMIN", "NET_RAW", "SYS_ADMIN", "NET_BIND_SERVICE"]})
-        self.assertEqual(frr["fixture"]["spec"]["updateStrategy"]["rollingUpdate"]["maxUnavailable"], 1)
+        self.assertEqual(
+            targets["reloader"]["capabilities"], {"drop": ["ALL"], "add": ["DAC_OVERRIDE"]}
+        )
+        self.assertEqual(
+            targets["frr"]["capabilities"],
+            {"add": ["NET_ADMIN", "NET_RAW", "SYS_ADMIN", "NET_BIND_SERVICE"]},
+        )
+        self.assertEqual(
+            frr["fixture"]["spec"]["updateStrategy"]["rollingUpdate"]["maxUnavailable"], 1
+        )
         gpu = [
             e
             for e in self.entries

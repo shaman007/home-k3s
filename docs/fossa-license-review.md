@@ -73,3 +73,28 @@ license obligations must be assessed for that distribution.
 This documentation update does not change FOSSA rules. The later supplied
 screenshot shows four ignored issues and one active CC-BY-SA-4.0 issue, but does
 not establish the scope/reasons of the existing ignores or subsequent status.
+
+## Pylint 4.1.5 — review preparation, 2026-11-30
+
+The current FOSSA revision `9ae197cba01b61338302f1972400647b120ac61b`
+reports three license issues (two flagged and one denied). Its dependency drawer
+identifies **Pylint 4.1.5**, originating in `tools/ci/requirements-pylint.txt`,
+with GPL-2.0-only, GPL-2.0-or-later and CC-BY-SA-4.0. Pylint-django 2.8.0 is
+also present. The public dependency view does not establish the individual issue
+IDs, matched files, existing exception scope or reasons; maintainer access is
+required before making policy changes.
+
+The [4.1.5 release metadata](https://pypi.org/project/pylint/4.1.5/)
+declares GPL-2.0-or-later and identifies `doc/logo.png` and `doc/logo.svg` as
+CC-BY-SA-4.0 artwork. The repository still invokes Pylint as a standalone CI
+analyzer; application lockfiles and image recipes do not incorporate it.
+The usage rationale above therefore remains applicable to this version, subject
+to verifying the individual FOSSA matches. Existing exceptions for 4.1.4 must not
+be assumed to cover 4.1.5.
+
+For each confirmed Pylint 4.1.5 finding, use the corresponding justification
+above with the version changed to 4.1.5. Scope it to this project, this version
+and that individual issue. For the artwork, first confirm the two logo paths.
+Do not change the global license policy, ignore the dependency wholesale, or
+apply a Pylint rationale to a different package. No FOSSA policy change has been
+made by this repository update.
