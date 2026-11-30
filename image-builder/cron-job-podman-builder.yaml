@@ -110,7 +110,7 @@ spec:
                   memory: 128Mi
           containers:
             - name: build
-              image: quay.io/podman/stable:v6.2.0
+              image: quay.io/podman/stable:v6.2.1
               imagePullPolicy: IfNotPresent
               workingDir: /workspace/Dockerfiles
               command:
