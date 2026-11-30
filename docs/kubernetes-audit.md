@@ -218,9 +218,10 @@ update confirmed by the operator; no permanent network-alert suppression was add
 
 ### Reviewed privileged controller Pods
 
-`tools/monitoring/audit_privileged_workloads.json` contains six manually reviewed
+`tools/monitoring/audit_privileged_workloads.json` contains seven manually reviewed
 profiles: Longhorn manager; GPU feature discovery, device plugin, DCGM exporter,
-operator validator; and CUDA validator. The generated observation-only
+operator validator; CUDA validator; and the scheduled Podman image builder.
+The generated observation-only
 `homelab-audit-reviewed-privileged` policy emits a profile ID only when the exact
 namespace, controller owner UID, app label, ServiceAccount, container/init set,
 image versions, security contexts, mounts and host paths match. DaemonSet profiles
@@ -229,13 +230,26 @@ approved Pod template. Ephemeral containers and extra containers are excluded.
 New image versions, owner UIDs or template hashes require explicit catalog review.
 The catalog never records environment values or command arguments.
 
-Creation is matched only for the DaemonSet controller or CUDA validator identity.
+Creation is matched only for the reviewed DaemonSet controller, Job controller
+or CUDA validator identity, according to the profile.
 Longhorn manager updates are matched only for its ServiceAccount when old/new
 Pod specs are identical. Alloy independently checks the profile, namespace,
 actor, operation, absence of impersonation/subresource, and successful status or
 HTTP 409. Denials, other errors, spec changes, unknown Pods, admin and
-image-builder events stay visible. Missing annotations and policy evaluation
-errors fail open for detection: they do not suppress the alert.
+unreviewed image-builder events stay visible. Missing annotations and policy
+evaluation errors fail open for detection: they do not suppress the alert.
+
+The `podman-builder` profile permits only the `job-controller` actor in
+`image-builder`, scheduled Job names matching `podman-builder-[0-9]+`, consistent
+Job owner/name/UID labels and Pod name, the reviewed app label, default
+ServiceAccount without an API token, pinned images and exact security/mount
+shape (one build container and three init containers, no host paths). Job UIDs
+change each run, so this profile checks owner/label consistency instead of a
+fixed UID. Admission does not resolve the Job's parent CronJob; the controller
+identity and reviewed Pod shape are the trust boundary. Metadata-only updates
+from the same controller are also reviewed, including its completion patch;
+spec changes, manual Job names, other actors and altered security shapes remain
+visible. Raw Kubernetes audit records are retained unchanged.
 
 These exceptions only reduce the selected detection stream. Kubernetes source
 audit logs remain unchanged. Admission remains `Ignore`/`Audit` with an always

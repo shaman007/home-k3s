@@ -96,10 +96,16 @@ def profile_expression(entry):
     }
     if not required_flags <= spec.keys():
         raise ValueError("All reviewed Pod namespace/token flags must be explicit")
+    app_label = literal(entry.get("appLabel", "app"))
+    generated_name = (
+        f'object.metadata.?generateName.orValue("").startsWith({literal(entry["podPrefix"])})'
+        if entry.get("jobNamePattern")
+        else f'object.metadata.?generateName.orValue("") == {literal(entry["podPrefix"])}'
+    )
     terms = [
         f"object.metadata.namespace == {literal(entry['namespace'])}",
-        f'"app" in object.metadata.?labels.orValue({{}}) && object.metadata.labels["app"] == {literal(entry["app"])}',
-        f'object.metadata.?name.orValue("").startsWith({literal(entry["podPrefix"])}) || (object.metadata.?name.orValue("") == "" && object.metadata.?generateName.orValue("") == {literal(entry["podPrefix"])})',
+        f'{app_label} in object.metadata.?labels.orValue({{}}) && object.metadata.labels[{app_label}] == {literal(entry["app"])}',
+        f'object.metadata.?name.orValue("").startsWith({literal(entry["podPrefix"])}) || (object.metadata.?name.orValue("") == "" && {generated_name})',
         "object.metadata.?ownerReferences.orValue([]).exists(o, "
         + " && ".join(
             [f"o.{k} == {literal(v)}" for k, v in owner.items()]
@@ -109,6 +115,18 @@ def profile_expression(entry):
         f'object.spec.?serviceAccountName.orValue("default") == {literal(spec["serviceAccountName"])}',
         "object.spec.?ephemeralContainers.orValue([]).size() == 0",
     ]
+    if entry.get("jobNamePattern"):
+        # A CronJob creates a fresh Job UID each run. Bind the controller owner
+        # to the Job labels and generated Pod name, not a stale per-run UID.
+        terms.append(
+            "object.metadata.?ownerReferences.orValue([]).exists(o, "
+            'o.kind == "Job" && o.apiVersion == "batch/v1" && o.?controller.orValue(false) && '
+            f'o.name.matches({literal(entry["jobNamePattern"])}) && o.uid != "" && '
+            'object.metadata.?labels.orValue({})[?"batch.kubernetes.io/job-name"].orValue("") == o.name && '
+            'object.metadata.?labels.orValue({})[?"batch.kubernetes.io/controller-uid"].orValue("") == o.uid && '
+            '(object.metadata.?name.orValue("").startsWith(o.name + "-") || '
+            '(object.metadata.?name.orValue("") == "" && object.metadata.?generateName.orValue("") == o.name + "-")))'
+        )
     if entry.get("revisionHash"):
         terms.append(
             f'"controller-revision-hash" in object.metadata.?labels.orValue({{}}) && object.metadata.labels["controller-revision-hash"] == {literal(entry["revisionHash"])}'

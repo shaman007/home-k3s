@@ -799,6 +799,143 @@ spec:
 
       (object.spec.?volumes.orValue([]).exists(v, v.name == "host-dev-char" && has(v.hostPath) && v.hostPath.path
       == "/dev/char" && v.hostPath.?type.orValue("") == ""))'
+  - name: profile6
+    expression: '(object.metadata.namespace == "image-builder") &&
+
+      ("app.kubernetes.io/name" in object.metadata.?labels.orValue({}) && object.metadata.labels["app.kubernetes.io/name"]
+      == "podman-builder") &&
+
+      (object.metadata.?name.orValue("").startsWith("podman-builder-") || (object.metadata.?name.orValue("") ==
+      "" && object.metadata.?generateName.orValue("").startsWith("podman-builder-"))) &&
+
+      (object.metadata.?ownerReferences.orValue([]).exists(o, o.apiVersion == "batch/v1" && o.kind == "Job" && o.?controller.orValue(false)))
+      &&
+
+      (object.spec.?serviceAccountName.orValue("default") == "default") &&
+
+      (object.spec.?ephemeralContainers.orValue([]).size() == 0) &&
+
+      (object.metadata.?ownerReferences.orValue([]).exists(o, o.kind == "Job" && o.apiVersion == "batch/v1" && o.?controller.orValue(false)
+      && o.name.matches("^podman-builder-[0-9]+$") && o.uid != "" && object.metadata.?labels.orValue({})[?"batch.kubernetes.io/job-name"].orValue("")
+      == o.name && object.metadata.?labels.orValue({})[?"batch.kubernetes.io/controller-uid"].orValue("") == o.uid
+      && (object.metadata.?name.orValue("").startsWith(o.name + "-") || (object.metadata.?name.orValue("") == ""
+      && object.metadata.?generateName.orValue("") == o.name + "-")))) &&
+
+      (object.spec.?automountServiceAccountToken.orValue(true) == false) &&
+
+      (object.spec.?hostNetwork.orValue(false) == false) &&
+
+      (object.spec.?hostPID.orValue(false) == false) &&
+
+      (object.spec.?hostIPC.orValue(false) == false) &&
+
+      (object.spec.?shareProcessNamespace.orValue(false) == false) &&
+
+      (object.spec.?securityContext.?runAsNonRoot.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?runAsUser.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?runAsGroup.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?fsGroup.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?fsGroupChangePolicy.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?supplementalGroups.orValue([]) == []) &&
+
+      (object.spec.?securityContext.?supplementalGroupsPolicy.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seccompProfile.?type.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?user.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?role.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?type.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?level.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?sysctls.orValue([]) == []) &&
+
+      (object.spec.?containers.orValue([]).size() == 1) &&
+
+      (object.spec.?containers.orValue([]).exists(c, c.name == "build" && c.image == "quay.io/podman/stable:v6.2.0"
+      && c.?securityContext.?privileged.orValue(false) == true && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
+      == null && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == [] && c.?securityContext.?capabilities.?drop.orValue([]) == [] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == null && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?level.orValue(null) == null && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 5 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "workspace" && m.mountPath == "/workspace" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "container-storage" && m.mountPath == "/var/lib/containers" && m.?readOnly.orValue(false) == false
+      && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None")
+      == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "signing-tools" && m.mountPath == "/tools" &&
+      m.?readOnly.orValue(false) == true && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" &&
+      m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "signing-key"
+      && m.mountPath == "/var/run/signing" && m.?readOnly.orValue(false) == true && m.?subPath.orValue("") == ""
+      && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "signing-public" && m.mountPath == "/var/run/signing-public" && m.?readOnly.orValue(false) == true
+      && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None")
+      == "None"))) &&
+
+      (object.spec.?initContainers.orValue([]).size() == 3) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "checkout" && c.image == "registry.k8s.io/git-sync/git-sync:v4.8.1"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == 0 && c.?securityContext.?runAsGroup.orValue(null)
+      == 0 && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == [] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == "RuntimeDefault" && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?level.orValue(null) == null && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 2 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "workspace" && m.mountPath == "/workspace" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "git-tmp" && m.mountPath == "/tmp" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "copy-busybox" && c.image == "harbor.andreybondarenko.com/dockerhub/library/busybox:1.38.0-musl"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == 0 && c.?securityContext.?runAsGroup.orValue(null)
+      == 0 && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == [] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == "RuntimeDefault" && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?level.orValue(null) == null && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 1 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "signing-tools" && m.mountPath == "/tools" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "copy-cosign" && c.image == "harbor.andreybondarenko.com/github/sigstore/cosign/cosign:v3.1.6"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == 0 && c.?securityContext.?runAsGroup.orValue(null)
+      == 0 && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == [] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == "RuntimeDefault" && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?level.orValue(null) == null && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 1 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "signing-tools" && m.mountPath == "/tools" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
+
+      (object.spec.?volumes.orValue([]).filter(v, has(v.hostPath)).size() == 0)'
   - name: reviewed
     expression: '(variables.profile0 && ((request.operation == "CREATE" && request.userInfo.username == "system:serviceaccount:kube-system:daemon-set-controller")
       || (request.operation == "UPDATE" && request.userInfo.username == "system:serviceaccount:longhorn-system:longhorn-service-account"
@@ -810,7 +947,10 @@ spec:
       ? "nvidia-dcgm-exporter" : (variables.profile4 && ((request.operation == "CREATE" && request.userInfo.username
       == "system:serviceaccount:kube-system:daemon-set-controller"))) ? "nvidia-device-plugin-daemonset" : (variables.profile5
       && ((request.operation == "CREATE" && request.userInfo.username == "system:serviceaccount:kube-system:daemon-set-controller")))
-      ? "nvidia-operator-validator" : ""'
+      ? "nvidia-operator-validator" : (variables.profile6 && ((request.operation == "CREATE" && request.userInfo.username
+      == "system:serviceaccount:kube-system:job-controller") || (request.operation == "UPDATE" && request.userInfo.username
+      == "system:serviceaccount:kube-system:job-controller" && oldObject != null && object.spec == oldObject.spec)))
+      ? "podman-builder" : ""'
   validations:
   - expression: 'true'
   auditAnnotations:

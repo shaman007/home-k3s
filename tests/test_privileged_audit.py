@@ -38,17 +38,24 @@ def cel_dynamic(value):
 
 
 def pod(entry, case="positive"):
-    labels = {"app": entry["app"]}
+    labels = {entry.get("appLabel", "app"): entry["app"]}
+    owner = dict(entry["owner"], controller=True)
+    prefix = entry["podPrefix"]
+    if entry.get("jobNamePattern"):
+        owner.update(name="podman-builder-29933429", uid="fixture-job-uid")
+        labels["batch.kubernetes.io/job-name"] = owner["name"]
+        labels["batch.kubernetes.io/controller-uid"] = owner["uid"]
+        prefix = owner["name"] + "-"
     if entry.get("revisionHash"):
         labels["controller-revision-hash"] = entry["revisionHash"]
     return {
         "apiVersion": "v1",
         "kind": "Pod",
         "metadata": {
-            "name": entry["podPrefix"] + case,
+            "name": prefix + case,
             "namespace": entry["namespace"],
             "labels": labels,
-            "ownerReferences": [dict(entry["owner"], controller=True)],
+            "ownerReferences": [owner],
         },
         "spec": copy.deepcopy(entry["spec"]),
     }
@@ -67,10 +74,14 @@ class PrivilegedAuditGenerationTests(unittest.TestCase):
         self.assertEqual("Ignore", policy["spec"]["failurePolicy"])
         self.assertEqual([{"expression": "true"}], policy["spec"]["validations"])
         self.assertEqual(["Audit"], binding["spec"]["validationActions"])
-        self.assertEqual(6, len(ENTRIES))
+        self.assertEqual(7, len(ENTRIES))
         for entry in ENTRIES:
             self.assertNotIn("*", entry["createActor"])
-            self.assertTrue(entry["owner"]["uid"])
+            if entry.get("jobNamePattern"):
+                self.assertEqual("Job", entry["owner"]["kind"])
+                self.assertEqual("image-builder", entry["namespace"])
+            else:
+                self.assertTrue(entry["owner"]["uid"])
             if entry["owner"]["kind"] == "DaemonSet":
                 self.assertTrue(entry["revisionHash"])
 
@@ -79,8 +90,15 @@ class PrivilegedAuditGenerationTests(unittest.TestCase):
     shutil.which("kyverno"), "install Kyverno CLI for native CEL tests"
 )
 class PrivilegedAuditCELTests(unittest.TestCase):
-    def evaluate(self, resources, actor, expected, update_old=None):
+    def evaluate(self, resources, actor, expected, update_old=None, unnamed=False):
         policy, binding = documents(ENTRIES)
+        if unnamed:
+            # Preserve fixture names for Kyverno reports while evaluating the
+            # admission object before Kubernetes assigns its generated name.
+            for variable in policy["spec"]["variables"][:-1]:
+                variable["expression"] = variable["expression"].replace(
+                    'object.metadata.?name.orValue("")', '""'
+                )
         # Production remains Audit/true. The local test exposes the very same marker
         # expression as a Deny assertion to get explicit pass/fail/error outcomes.
         policy["spec"]["failurePolicy"] = "Fail"
@@ -169,7 +187,7 @@ class PrivilegedAuditCELTests(unittest.TestCase):
                     elif mutation == "namespace":
                         p["metadata"]["namespace"] = "other"
                     elif mutation == "label":
-                        p["metadata"]["labels"]["app"] = "other"
+                        p["metadata"]["labels"][entry.get("appLabel", "app")] = "other"
                     elif mutation == "missing-label":
                         p["metadata"].pop("labels")
                     elif mutation == "missing-revision":
@@ -235,14 +253,50 @@ class PrivilegedAuditCELTests(unittest.TestCase):
                 p = pod(entry, "admin")
                 self.evaluate([p], "admin", {p["metadata"]["name"]: "fail"})
 
-    def test_longhorn_only_metadata_update_is_reviewed(self):
-        entry = next(e for e in ENTRIES if e["id"] == "longhorn-manager")
+    def test_builder_job_identity_and_future_runs(self):
+        entry = next(e for e in ENTRIES if e["id"] == "podman-builder")
+        resources = []
+        expected = {}
+        for case in ["next-run", "job-label", "uid-label", "owner-name", "manual-job"]:
+            p = pod(entry, case)
+            m = p["metadata"]
+            owner = m["ownerReferences"][0]
+            if case == "next-run":
+                owner.update(name="podman-builder-29943509", uid="next-job-uid")
+                m["labels"]["batch.kubernetes.io/job-name"] = owner["name"]
+                m["labels"]["batch.kubernetes.io/controller-uid"] = owner["uid"]
+                m["name"] = owner["name"] + "-" + case
+            elif case == "job-label":
+                m["labels"]["batch.kubernetes.io/job-name"] = "other-job"
+            elif case == "uid-label":
+                m["labels"]["batch.kubernetes.io/controller-uid"] = "other-uid"
+            elif case == "owner-name":
+                owner["name"] = "other-job"
+            elif case == "manual-job":
+                owner["name"] = "podman-builder-manual"
+                m["labels"]["batch.kubernetes.io/job-name"] = owner["name"]
+                m["name"] = owner["name"] + "-fixture"
+            resources.append(p)
+            expected[m["name"]] = "pass" if case == "next-run" else "fail"
+        self.evaluate(resources, entry["createActor"], expected)
+        good = pod(entry, "generated")
+        good["metadata"]["generateName"] = good["metadata"]["ownerReferences"][0]["name"] + "-"
+        bad = pod(entry, "wrong-generated")
+        bad["metadata"]["generateName"] = entry["podPrefix"]
+        self.evaluate(
+            [good, bad], entry["createActor"],
+            {good["metadata"]["name"]: "pass", bad["metadata"]["name"]: "fail"},
+            unnamed=True,
+        )
+
+    def check_metadata_update(self, profile):
+        entry = next(e for e in ENTRIES if e["id"] == profile)
         original = pod(entry)
         good = copy.deepcopy(original)
-        good["metadata"]["name"] = entry["podPrefix"] + "metadata"
+        good["metadata"]["name"] = original["metadata"]["name"].removesuffix("positive") + "metadata"
         good["metadata"]["labels"]["longhorn.io/test-metadata"] = "true"
         changed = copy.deepcopy(original)
-        changed["metadata"]["name"] = entry["podPrefix"] + "spec-change"
+        changed["metadata"]["name"] = original["metadata"]["name"].removesuffix("positive") + "spec-change"
         changed["spec"]["containers"][0]["resources"] = {"requests": {"memory": "64Mi"}}
         # Resource changes do not alter security-shape matching, but must still fail
         # the exact old/new Pod spec equality required for update suppression.
@@ -252,3 +306,9 @@ class PrivilegedAuditCELTests(unittest.TestCase):
             {good["metadata"]["name"]: "pass", changed["metadata"]["name"]: "fail"},
             update_old=original,
         )
+
+    def test_longhorn_only_metadata_update_is_reviewed(self):
+        self.check_metadata_update("longhorn-manager")
+
+    def test_builder_only_metadata_update_is_reviewed(self):
+        self.check_metadata_update("podman-builder")

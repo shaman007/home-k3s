@@ -1,5 +1,5 @@
 {
-  "description": "Manually reviewed Pod security shapes, controller owner UIDs and actors. No automatic refresh from traffic. New owner UID, image or shape requires review. Pod command arguments/environment are not recorded.",
+  "description": "Manually reviewed Pod security shapes, controller owner UIDs and actors. No automatic refresh from traffic. New owner UID, image or shape requires review. Pod command arguments/environment are not recorded. Job profiles match scheduled Job names and consistent owner/label UIDs instead of pinning a per-run UID; actor and exact reviewed security shape remain required.",
   "entries": [
     {
       "id": "longhorn-manager",
@@ -687,6 +687,142 @@
         "automountServiceAccountToken": true
       },
       "revisionHash": "5f566b6db"
+    },
+    {
+      "id": "podman-builder",
+      "namespace": "image-builder",
+      "podPrefix": "podman-builder-",
+      "owner": {
+        "apiVersion": "batch/v1",
+        "kind": "Job"
+      },
+      "jobNamePattern": "^podman-builder-[0-9]+$",
+      "app": "podman-builder",
+      "appLabel": "app.kubernetes.io/name",
+      "createActor": "system:serviceaccount:kube-system:job-controller",
+      "metadataUpdateActor": "system:serviceaccount:kube-system:job-controller",
+      "spec": {
+        "serviceAccountName": "default",
+        "automountServiceAccountToken": false,
+        "hostNetwork": false,
+        "hostPID": false,
+        "hostIPC": false,
+        "shareProcessNamespace": false,
+        "securityContext": {},
+        "containers": [
+          {
+            "name": "build",
+            "image": "quay.io/podman/stable:v6.2.0",
+            "securityContext": {
+              "privileged": true
+            },
+            "volumeMounts": [
+              {
+                "name": "workspace",
+                "mountPath": "/workspace"
+              },
+              {
+                "name": "container-storage",
+                "mountPath": "/var/lib/containers"
+              },
+              {
+                "name": "signing-tools",
+                "mountPath": "/tools",
+                "readOnly": true
+              },
+              {
+                "name": "signing-key",
+                "mountPath": "/var/run/signing",
+                "readOnly": true
+              },
+              {
+                "name": "signing-public",
+                "mountPath": "/var/run/signing-public",
+                "readOnly": true
+              }
+            ]
+          }
+        ],
+        "initContainers": [
+          {
+            "name": "checkout",
+            "image": "registry.k8s.io/git-sync/git-sync:v4.8.1",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "readOnlyRootFilesystem": true,
+              "runAsUser": 0,
+              "runAsGroup": 0,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "volumeMounts": [
+              {
+                "name": "workspace",
+                "mountPath": "/workspace"
+              },
+              {
+                "name": "git-tmp",
+                "mountPath": "/tmp"
+              }
+            ]
+          },
+          {
+            "name": "copy-busybox",
+            "image": "harbor.andreybondarenko.com/dockerhub/library/busybox:1.38.0-musl",
+            "volumeMounts": [
+              {
+                "name": "signing-tools",
+                "mountPath": "/tools"
+              }
+            ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "readOnlyRootFilesystem": true,
+              "runAsUser": 0,
+              "runAsGroup": 0,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            }
+          },
+          {
+            "name": "copy-cosign",
+            "image": "harbor.andreybondarenko.com/github/sigstore/cosign/cosign:v3.1.6",
+            "volumeMounts": [
+              {
+                "name": "signing-tools",
+                "mountPath": "/tools"
+              }
+            ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "readOnlyRootFilesystem": true,
+              "runAsUser": 0,
+              "runAsGroup": 0,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            }
+          }
+        ],
+        "volumes": []
+      }
     }
   ]
 }
