@@ -30,7 +30,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: server
-          image: harbor.andreybondarenko.com/library/bastioncam:2026-11-23-022908
+          image: harbor.andreybondarenko.com/library/bastioncam:2026-11-30-022910
           imagePullPolicy: IfNotPresent
           args: ["--db", "/data/history.db", "serve", "--host", "0.0.0.0", "--port", "8787", "--ollama-url", "http://ollama.ollama.svc.cluster.local:11435", "--embed-model", "nomic-embed-text"]
           ports:
@@ -60,7 +60,7 @@ spec:
             - {name: data, mountPath: /data}
             - {name: tmp, mountPath: /tmp}
         - name: enricher
-          image: harbor.andreybondarenko.com/library/bastioncam:2026-11-23-022908
+          image: harbor.andreybondarenko.com/library/bastioncam:2026-11-30-022910
           imagePullPolicy: IfNotPresent
           command: ["python", "-B", "/opt/enricher/startup.py"]
           args: ["--db", "/data/history.db", "enrich-loop", "--url", "http://ollama.ollama.svc.cluster.local:11435", "--chat-model", "qwen3.5:4b", "--embed-model", "nomic-embed-text", "--batch", "4", "--interval", "60", "--settle", "45"]
