@@ -13,15 +13,13 @@ import shutil
 import socket
 import socketserver
 import struct
-import subprocess
 import tempfile
 import threading
-import time
 import unittest
 
 import yaml
 
-from nginx_fixture import fixture_binary
+from nginx_fixture import fixture_binary, start_server, cleanup_servers
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = os.environ.get("STATIC_NGINX_BINARY")
@@ -119,6 +117,8 @@ class StaticAssetsRuntimeTest(unittest.TestCase):
     def setUpClass(cls):
         source = fixture_source()
         cls.binary = fixture_binary(BINARY)
+        # enterClassContext owns cleanup even when setUpClass raises.
+        # pylint: disable-next=consider-using-with
         directory = cls.enterClassContext(tempfile.TemporaryDirectory(prefix="static-assets-"))
         cls.base = Path(directory)
         cls.php = cls.enterClassContext(PHPServer(("127.0.0.1", 0), PHP))
@@ -156,59 +156,15 @@ class StaticAssetsRuntimeTest(unittest.TestCase):
                 path.write_text(config)
                 log = (directory / "process.log").open("w+")
                 cls.logs.append(log)
-                check = subprocess.run(
-                    [cls.binary, "-e", "stderr", "-t", "-p", str(directory), "-c", str(path)],
-                    check=False,
-                    capture_output=True,
-                    text=True,
-                    shell=False,
-                    timeout=15,
-                )
-                if check.returncode:
-                    raise RuntimeError(check.stderr)
-                process = subprocess.Popen(
-                    [
-                        cls.binary,
-                        "-e",
-                        "stderr",
-                        "-p",
-                        str(directory),
-                        "-c",
-                        str(path),
-                        "-g",
-                        "daemon off;",
-                    ],
-                    shell=False,
-                    stdout=log,
-                    stderr=log,
-                )
-                cls.processes.append(process)
+                start_server(cls, directory, path, log, port)
                 cls.ports[app] = port
-                for _ in range(100):
-                    if process.poll() is not None:
-                        raise RuntimeError((directory / "process.log").read_text())
-                    try:
-                        with socket.create_connection(("127.0.0.1", port), timeout=0.1):
-                            break
-                    except OSError:
-                        time.sleep(0.05)
-                else:
-                    raise RuntimeError("NGINX startup timeout")
         except Exception:
             cls.tearDownClass()
             raise
 
     @classmethod
     def tearDownClass(cls):
-        for process in cls.processes:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-        for log in cls.logs:
-            log.close()
+        cleanup_servers(cls)
 
     def get(self, app, path, headers=None):
         """Request a local fixture server and return its status, headers, and body."""

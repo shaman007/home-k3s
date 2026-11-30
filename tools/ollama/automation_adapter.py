@@ -127,6 +127,8 @@ def infer(path, payload, send=upstream):
 class Handler(BaseHTTPRequestHandler):
     """Expose only inference/read APIs; keep model management on the original port."""
 
+    close_connection = True
+
     def log_message(self, *args):
         pass
 

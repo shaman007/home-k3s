@@ -265,3 +265,37 @@ Removing that input would remove the privacy regression test. The owner authoriz
 GitHub returned `dismissed` with reason `false positive`, verified by read-back.
 The test and CodeQL query remain enabled. Reopen if real data is introduced or
 the output leaves the owned temporary directory.
+
+### Follow-up: ten findings on `7023d29c`
+
+The published revision passed its workflows but left ten open findings. The
+follow-up addresses their actual source or records a narrow reviewed boundary:
+
+- Pylint W0201: declare the HTTP handler's initial connection-close state.
+- Pylint R0801: share Nginx fixture startup and bounded process/log cleanup;
+  retain the mocked setup-failure, timeout and teardown tests.
+- Bandit B105: rename the refresh-cadence constant so `15m` is not classified as
+  a password; its value and ExternalSecret validation remain unchanged.
+- CodeQL 9659: recovery success output is a literal message, independent of all
+  recovered Secret objects and their derived reports.
+- CodeQL 9658: the owner authorized dismissing this replacement of 9299 as the
+  same public synthetic fixture. GitHub read-back confirmed `dismissed` with
+  reason `false positive`.
+- Three Opengrep process findings: explicitly reject shell execution, resolve
+  trusted home directories from the OS account database rather than `HOME`,
+  and validate the recovery pod before any Secret access or forwarding. Exact
+  rule annotations cover the audited argv boundaries; shell quoting is not
+  applied to argv elements because no shell interprets them.
+- Two Opengrep builder findings: place the existing privilege exception at the
+  container mapping and securityContext locations actually matched by the
+  upstream rules. Privileged Podman inherently permits escalation; no setting
+  here claims to remove that residual host-level risk.
+
+Local reproduction used Opengrep 2.1.0 with the four relevant upstream rules
+from `opengrep/opengrep-rules` commit
+`f1d2b562b414783763fd02a6ed2736eaed622efa` and `--taint-intrafile`, matching
+Codacy's intra-file data-flow analysis mode. The published source reproduces
+five findings. The reviewed source yields zero; `--disable-nosem` on that same
+source still finds all five annotated boundaries. Plain scanning without
+`--taint-intrafile` does not reproduce the three process findings and is not an
+adequate acceptance check. No SARIF findings are filtered out by the adapter.

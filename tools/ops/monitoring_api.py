@@ -6,7 +6,7 @@ import json
 import os
 import re
 import shutil
-from pathlib import Path
+import pwd
 
 # installed kubectl, fixed read-only verbs
 import subprocess  # nosec B404
@@ -57,17 +57,21 @@ def kube_get(path):
     )
     if not allowed:
         raise ValueError("Only Alertmanager discovery and read-only proxy routes are allowed")
-    paths = f"{Path.home()}/.local/bin:{Path.home()}/bin:/usr/local/bin:/usr/bin:/bin"
+    home = pwd.getpwuid(os.getuid()).pw_dir
+    paths = f"{home}/.local/bin:{home}/bin:/usr/local/bin:/usr/bin:/bin"
     executable = shutil.which("kubectl", path=paths)
     if executable is None:
         raise FileNotFoundError("kubectl is unavailable in trusted install directories")
+    # argv uses a validated read-only route and a trusted executable; no shell or dynamic verb.
     result = subprocess.run(  # nosec B603
         # Trusted absolute CLI path, fixed GET verb and the validated Alertmanager route.
+        # nosemgrep: dangerous-subprocess-use-tainted-env-args
         [executable, "--request-timeout=10s", "get", "--raw", path],
         check=True,
         capture_output=True,
         text=True,
         timeout=15,
+        shell=False,
     )
     return json.loads(result.stdout)
 

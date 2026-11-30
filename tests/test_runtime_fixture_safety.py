@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
+import nginx_fixture
 from nginx_fixture import fixture_binary
 
 import test_mastodon_bounce_filter_runtime as bounce
@@ -149,7 +150,7 @@ class NginxFixtureSafetyTest(unittest.TestCase):
                 patch.object(module, "BINARY", "nginx"),
                 patch.object(assets, "fixture_source", return_value=Path.cwd()),
                 patch.object(module.tempfile, "TemporaryDirectory") as temp,
-                patch.object(module.subprocess, "Popen") as process,
+                patch.object(nginx_fixture.subprocess, "Popen") as process,
             ):
                 with self.assertRaisesRegex(RuntimeError, "absolute executable"):
                     parent.setUpClass()
@@ -162,7 +163,7 @@ class NginxFixtureSafetyTest(unittest.TestCase):
             patch.object(assets, "SOURCE", None),
             patch.object(assets.tempfile, "TemporaryDirectory") as temp,
             patch.object(assets, "PHPServer") as server,
-            patch.object(assets.subprocess, "Popen") as process,
+            patch.object(nginx_fixture.subprocess, "Popen") as process,
         ):
             with self.assertRaisesRegex(RuntimeError, "STATIC_NGINX_SOURCE"):
                 assets.StaticAssetsRuntimeTest.setUpClass()
@@ -270,9 +271,11 @@ class RuntimeResourceCleanupTests(unittest.TestCase):
                     patch.object(module.threading, "Thread"),
                     patch.object(module.socket, "socket", return_value=sock),
                     patch.object(
-                        module.subprocess, "run", side_effect=subprocess.TimeoutExpired("nginx", 15)
+                        nginx_fixture.subprocess,
+                        "run",
+                        side_effect=subprocess.TimeoutExpired("nginx", 15),
                     ) as check,
-                    patch.object(module.subprocess, "Popen") as workers,
+                    patch.object(nginx_fixture.subprocess, "Popen") as workers,
                 ):
                     try:
                         with self.assertRaises(subprocess.TimeoutExpired):

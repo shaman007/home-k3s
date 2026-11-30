@@ -6,6 +6,7 @@ import contextlib
 import json
 import os
 import pathlib
+import pwd
 import re
 import select
 import shutil
@@ -19,9 +20,11 @@ import urllib.request
 from recovery import RecoveryError, recover_kv, supplemental_secrets
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-RECOVERY = pathlib.Path.home() / ".local/state/openbao-recovery"
-IDENTITY = pathlib.Path.home() / ".config/talos-backup/age-key.txt"
-RECIPIENT = pathlib.Path.home() / ".config/talos-backup/age-recipient.txt"
+RECOVERY = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".local/state/openbao-recovery"
+IDENTITY = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config/talos-backup/age-key.txt"
+RECIPIENT = (
+    pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config/talos-backup/age-recipient.txt"
+)
 INITIAL = RECOVERY / "openbao-new-initialization-2026-11-16.json.age"
 MIRROR = RECOVERY / "kubernetes-secrets-2026-11-16.age"
 CA = RECOVERY / "openbao-backend-ca.crt"
@@ -32,8 +35,8 @@ def trusted_executable(name):
     if name not in {"age", "kubectl", "vault", "tofu"}:
         raise RecoveryError("Unexpected recovery executable")
     paths = [
-        str(pathlib.Path.home() / ".local/bin"),
-        str(pathlib.Path.home() / "bin"),
+        str(pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".local/bin"),
+        str(pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / "bin"),
         "/usr/local/bin",
         "/usr/bin",
         "/bin",
@@ -63,6 +66,8 @@ def https_open(request, *, timeout):
 def command(args, *, data=None, env=None, allowed=(0,)):
     """Capture output; never forward secret-bearing CLI stdout or stderr."""
     executable = trusted_executable(args[0])
+    # Allowlisted executable, explicit argv, no shell and a finite deadline.
+    # nosemgrep: subprocess-injection
     result = subprocess.run(  # nosec B603
         # Callers supply explicit argv; credentials use stdin or the consumer environment.
         [executable, *args[1:]],
@@ -71,6 +76,7 @@ def command(args, *, data=None, env=None, allowed=(0,)):
         env=env,
         check=False,
         timeout=300,
+        shell=False,
     )
     if result.returncode not in allowed:
         raise RecoveryError(
@@ -104,11 +110,15 @@ def kube(resource, namespace, name):
 @contextlib.contextmanager
 def pod_connection(pod):
     """Verify ownership of a random pod-specific forward before sending a key."""
+    if not re.fullmatch(r"openbao-20261116-[0-2]", pod):
+        raise RecoveryError("Unexpected recovery pod identity")
     secret = kube("secret", "openbao", "openbao-server-letsencrypt-tls")
     CA.write_bytes(base64.b64decode(secret["data"]["ca.crt"]))
     CA.chmod(0o600)
+    # Fixed port-forward argv with a generation-scoped pod name and a trusted executable.
     forward = subprocess.Popen(  # nosec B603
         # Fixed port-forward argv and an executable resolved outside environment PATH.
+        # nosemgrep: dangerous-subprocess-use-tainted-env-args
         [
             trusted_executable("kubectl"),
             "port-forward",
@@ -119,6 +129,7 @@ def pod_connection(pod):
             "--address",
             "127.0.0.1",
         ],
+        shell=False,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -357,7 +368,7 @@ def configure(pod):
 def restore_kv(pod):
     """Restore known fields, then compare exact read-back only in memory."""
     material = decrypt(INITIAL)
-    values, report = recover_kv(decrypt(MIRROR))
+    values, _report = recover_kv(decrypt(MIRROR))
     with pod_connection(pod) as env:
         env["VAULT_TOKEN"] = material["root_token"]
         for path, fields in sorted(values.items()):
@@ -365,15 +376,8 @@ def restore_kv(pod):
             vault(env, "write", "kv/data/" + quoted, {"data": fields})
             if vault(env, "read", "kv/data/" + quoted)["data"]["data"] != fields:
                 raise RecoveryError("KV read-back mismatch; values withheld")
-        print(
-            json.dumps(
-                {
-                    "kv_paths_restored_and_verified": len(values),
-                    "external_secrets_covered": report["external_secrets_covered"],
-                    "canonicalized_configurations": len(report["canonicalized_thanos_sources"]),
-                }
-            )
-        )
+        # Emit a literal outcome, never data derived from recovered Secret fields.
+        print("KV restore and exact read-back completed")
 
 
 def restore_supplemental(pod):

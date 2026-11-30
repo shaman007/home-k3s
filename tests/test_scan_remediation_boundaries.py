@@ -67,6 +67,23 @@ class ScanRemediationBoundaryTests(unittest.TestCase):
         self.assertIn("/usr/bin", lookup.call_args.kwargs["path"].split(":"))
         self.assertNotIn(".", lookup.call_args.kwargs["path"].split(":"))
 
+    def test_cli_resolution_does_not_trust_home_environment(self):
+        """A hostile HOME cannot redirect privileged consumers to alternate executables."""
+        with (
+            patch.dict("os.environ", {"HOME": "/untrusted-home"}),
+            patch.object(CONSUMER.shutil, "which", return_value="/usr/bin/age") as lookup,
+        ):
+            CONSUMER.trusted_executable("age")
+        self.assertNotIn("/untrusted-home", lookup.call_args.kwargs["path"])
+
+    def test_recovery_rejects_unreviewed_pods_before_secret_access(self):
+        """Malformed names cannot reach Kubernetes or create a port-forward process."""
+        with patch.object(CONSUMER, "kube") as kube:
+            with self.assertRaises(recovery.RecoveryError):
+                with CONSUMER.pod_connection("unreviewed-pod"):
+                    self.fail("Unreviewed pod was accepted")
+        kube.assert_not_called()
+
     def test_monitoring_cli_ignores_ambient_path_and_has_a_deadline(self):
         """Route validation and trusted command resolution both precede execution."""
         with (

@@ -109,6 +109,8 @@ spec:
                 limits:
                   memory: 128Mi
           containers:
+            # Reviewed privileged overlay builder; see image-builder/README.md.
+            # nosemgrep: yaml.kubernetes.security.privileged-container.privileged-container
             - name: build
               image: quay.io/podman/stable:v6.2.1
               imagePullPolicy: IfNotPresent
@@ -126,9 +128,11 @@ spec:
                     --password-stdin
                   unset HARBOR_PASSWORD
                   exec ./build.sh
+              # Privileged containers inherently allow escalation; retain the explicit risk.
+              # nosemgrep: yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation
               securityContext:
                 # Reviewed overlay build exception: image-builder/README.md.
-                privileged: true  # nosemgrep: yaml.kubernetes.security.privileged-container.privileged-container
+                privileged: true
               env:
                 - name: HARBOR_USERNAME
                   valueFrom:

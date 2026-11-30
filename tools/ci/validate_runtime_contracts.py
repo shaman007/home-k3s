@@ -38,7 +38,7 @@ ALLOWED_HTTP_PROBE_PATHS = {
     ),
 }
 
-EXPECTED_EXTERNAL_SECRET_REFRESH_INTERVAL = "15m"
+DEFAULT_REFRESH_INTERVAL = "15m"
 # Prompt edits must reach the next voice turn promptly; credential rotation keeps
 # the normal cadence. Scope by source, namespace and resource name, not namespace alone.
 EXTERNAL_SECRET_REFRESH_OVERRIDES = {
@@ -52,20 +52,26 @@ EXPECTED_SECRET_STORE_REFRESH_INTERVAL = 900
 def repo_root() -> Path:
     """Resolve the checkout root through Git without changing repository state."""
     return Path(
-        subprocess.run(
+        # Fixed absolute Git executable and read-only repository inspection argv.
+        subprocess.run(  # nosec B603
             ["/usr/bin/git", "rev-parse", "--show-toplevel"],
             check=True,
             capture_output=True,
             text=True,
+            shell=False,
+            timeout=15,
         ).stdout.strip()
     )
 
 
 def tracked_yaml_files(root: Path) -> list[Path]:
     """List tracked YAML inputs while excluding archives and raw Helm templates."""
-    result = subprocess.run(
+    # Fixed absolute Git executable and read-only tracked-file enumeration.
+    result = subprocess.run(  # nosec B603
         ["/usr/bin/git", "ls-files", "-z", "--", "*.yaml", "*.yml"],
         cwd=root,
+        shell=False,
+        timeout=15,
         check=True,
         capture_output=True,
     )
@@ -218,7 +224,7 @@ def check_secret_refresh_intervals(path: Path, document_index: int, document: di
         metadata = document.get("metadata", {})
         expected_interval = EXTERNAL_SECRET_REFRESH_OVERRIDES.get(
             (path.as_posix(), metadata.get("namespace"), metadata.get("name")),
-            EXPECTED_EXTERNAL_SECRET_REFRESH_INTERVAL,
+            DEFAULT_REFRESH_INTERVAL,
         )
         if refresh_interval != expected_interval:
             errors.append(

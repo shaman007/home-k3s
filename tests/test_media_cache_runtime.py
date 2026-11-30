@@ -10,17 +10,15 @@ import http.server
 import os
 from pathlib import Path
 import socket
-import subprocess
 import tempfile
 import threading
-import time
 import unittest
 import urllib.parse
 import uuid
 
 import yaml
 
-from nginx_fixture import fixture_binary
+from nginx_fixture import fixture_binary, start_server, cleanup_servers
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = os.environ.get("NGINX_BINARY")
@@ -99,6 +97,8 @@ class MediaCacheRuntimeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.binary = fixture_binary(BINARY)
+        # enterClassContext owns cleanup even when setUpClass raises.
+        # pylint: disable-next=consider-using-with
         directory = cls.enterClassContext(tempfile.TemporaryDirectory(prefix="media-cache-test-"))
         cls.directory = Path(directory)
         cls.origin = cls.enterClassContext(
@@ -126,75 +126,24 @@ class MediaCacheRuntimeTest(unittest.TestCase):
                     "s3.seaweedfs.svc.cluster.local:8333", f"127.0.0.1:{cls.origin.server_port}"
                 )
                 text = text.replace("/var/cache/nginx/media", str(directory / "cache"))
-                text = text.replace("/tmp/nginx.pid", str(directory / "nginx.pid"))
-                text = text.replace("/tmp/client", str(directory / "client")).replace(
-                    "/tmp/proxy", str(directory / "proxy")
+                # Rewrite literal in-container paths into the owned fixture directory.
+                text = text.replace("/tmp/nginx.pid", str(directory / "nginx.pid"))  # nosec B108
+                text = text.replace("/tmp/client", str(directory / "client")).replace(  # nosec B108
+                    "/tmp/proxy",
+                    str(directory / "proxy"),  # nosec B108
                 )
                 (directory / "nginx.conf").write_text(text)
                 log = (directory / "log").open("w+")
                 cls.logs.append(log)
-                result = subprocess.run(
-                    [
-                        cls.binary,
-                        "-e",
-                        "stderr",
-                        "-t",
-                        "-p",
-                        str(directory),
-                        "-c",
-                        str(directory / "nginx.conf"),
-                    ],
-                    check=False,
-                    capture_output=True,
-                    text=True,
-                    shell=False,
-                    timeout=15,
-                )
-                if result.returncode:
-                    raise RuntimeError(result.stderr)
-                process = subprocess.Popen(
-                    [
-                        cls.binary,
-                        "-e",
-                        "stderr",
-                        "-p",
-                        str(directory),
-                        "-c",
-                        str(directory / "nginx.conf"),
-                        "-g",
-                        "daemon off;",
-                    ],
-                    shell=False,
-                    stdout=log,
-                    stderr=log,
-                )
-                cls.processes.append(process)
+                start_server(cls, directory, directory / "nginx.conf", log, port)
                 cls.ports.append(port)
-                for _ in range(100):
-                    if process.poll() is not None:
-                        raise RuntimeError("Proxy exited; " + (directory / "log").read_text())
-                    try:
-                        with socket.create_connection(("127.0.0.1", port), timeout=0.1):
-                            break
-                    except OSError:
-                        time.sleep(0.05)
-                else:
-                    raise RuntimeError("Proxy startup timeout")
         except Exception:
             cls.tearDownClass()
             raise
 
     @classmethod
     def tearDownClass(cls):
-        for process in cls.processes:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-        for log in cls.logs:
-            log.close()
+        cleanup_servers(cls)
 
     def fixture(self, **extra):
         """Register a uniquely named media object with overridable origin metadata."""
