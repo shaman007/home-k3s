@@ -335,9 +335,8 @@ the same scope when container name metadata is incomplete.
 `Longhorn instance-manager descriptor lifecycle` is a Notice-only diagnostic for
 the originally affected Pod
 `longhorn-system/instance-manager-8e7770903fa89374fe9364ff07c7111b`, image
-`docker.io/longhornio/longhorn-instance-manager:v1.13.0`, UID 0. It does not change
-the redirect Warning or its exceptions. Existing Sidekick routing sends Notice to
-Loki only; Warning continues to Alertmanager.
+`docker.io/longhornio/longhorn-instance-manager:v1.13.0`, UID 0. Existing Sidekick
+routing sends Notice to Loki only; unreviewed redirects continue to Alertmanager.
 
 It records clone/exec/exit for the manager and its direct children, and descriptor
 creation, open/close, connect/accept, pipe, dup and fcntl duplication events for
@@ -360,11 +359,32 @@ exec/exit. Use process age/time to distinguish PID reuse:
 ```
 
 Compare pipe return descriptors, open/close/reuse, oldfd/newfd, descriptor inode,
-connection, clone flags and executable. The original 2026-11-29 network label
-has not been reproduced; normal periodic `umount` startup alone is not sufficient
-proof to exclude future network-labelled events. Remove the diagnostic after the
-cause is established; re-review the Pod/image/parent-fd pins after replacement
-or upgrades. Loki retention applies.
+connection, clone flags and executable. A network-labelled recurrence on
+2026-11-30 at 10:42:45.361223801 UTC was correlated to child PID 139873 in
+container `4a69958138fe`: oldfd 33 was duplicated to stdin 75,421 ns after clone;
+the child executed `/usr/bin/umount` 0.243 ms later, opened
+`/tmp/kubelet-detect-safe-umount590983184`, and exited at age 6.871 ms. The parent
+had opened `/dev/null` as fd 33 immediately before clone. Falco instead attributed
+the dup to the internal manager connection `10.42.1.14 -> 10.42.1.240:8501`.
+This supports benign mount-check startup; the exact sensor attribution defect
+is not established, and parent close tracking did not cover fd 33.
+
+`longhorn_reviewed_preexec_stdin` excludes only successful `dup3` to stdin
+from oldfd 33, IPv4/TCP server-side attribution with those exact endpoint IPs and
+server port, the exact reviewed Pod, container name, image/tag, UID 0, both
+process/parent names `longhorn-instan`, executable
+`/usr/local/bin/longhorn-instance-manager`, and process age greater than zero
+and less than 1 ms. It does not require the ephemeral client port. Stdout/stderr,
+other descriptors/endpoints/Pods/images/processes, failed calls and older
+processes remain eligible for the Warning. The matching event still falls
+through to the existing Notice lifecycle rule in Loki.
+
+The predicate matches the observed pre-exec shape; Falco cannot require a future
+`execve` or correlate the parent's earlier `/dev/null` open in this stateless
+exception. It is not an `umount` allowlist or proof that every matching future
+event is benign. Keep the scoped lifecycle diagnostic for follow-up; re-review
+the Pod/image/endpoint/fd pins after replacement or upgrades. Loki retention
+applies. The earlier 2026-11-29 stdout/stderr event remains outside this exception.
 
 Before publication, an authorized temporary copy can be hot-reloaded through
 `/etc/falco/falco_rules.local.yaml` and a dedicated

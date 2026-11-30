@@ -161,7 +161,7 @@ class FalcoRuntimeTest(unittest.TestCase):
             (
                 'and container.id != "runtime" and not '
                 "(argocd_reviewed_preexec_stdin or "
-                "metallb_reviewed_preexec_stdin)"
+                "metallb_reviewed_preexec_stdin or longhorn_reviewed_preexec_stdin)"
             ),
             " ".join(redirect["condition"].split()),
         )
@@ -236,6 +236,7 @@ class FalcoRuntimeTest(unittest.TestCase):
                 "reviewed_go_preexec_stdin_setup",
                 "argocd_reviewed_preexec_stdin",
                 "metallb_reviewed_preexec_stdin",
+                "longhorn_reviewed_preexec_stdin",
             },
             set(macros),
         )
@@ -351,6 +352,50 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertNotIn("reviewed_go_preexec_stdin_setup", rule["condition"])
         self.assertIn("%evt.rawarg.oldfd", rule["output"])
         self.assertIn("%proc.exepath", rule["output"])
+
+    def test_longhorn_preexec_exception_preserves_unreviewed_redirects(self):
+        values = yaml.safe_load((ROOT / "falco/values.yaml").read_text())
+        rules = yaml.safe_load(values["customRules"]["runtime-safe-output.yaml"])
+        macros = {r["macro"]: r["condition"] for r in rules if "macro" in r}
+        # Network-labelled recurrence captured on 2026-11-30: this exact child
+        # subsequently exec'd umount and checked kubelet-detect-safe-umount.
+        event = {
+            "evt.type": "dup3", "evt.rawres": 0, "evt.rawarg.oldfd": 33,
+            "fd.num": 0, "fd.type": "ipv4", "fd.l4proto": "tcp",
+            "fd.is_server": True, "fd.cip": "10.42.1.14",
+            "fd.sip": "10.42.1.240", "fd.sport": 8501,
+            "k8s.ns.name": "longhorn-system",
+            "k8s.pod.name": "instance-manager-8e7770903fa89374fe9364ff07c7111b",
+            "container.name": "instance-manager",
+            "container.image.repository": "docker.io/longhornio/longhorn-instance-manager",
+            "container.image.tag": "v1.13.0", "user.uid": 0,
+            "proc.name": "longhorn-instan", "proc.pname": "longhorn-instan",
+            "proc.exepath": "/usr/local/bin/longhorn-instance-manager",
+            "proc.duration": 75421,
+        }
+        def excluded(candidate):
+            return any(reviewed_macro_matches(macros, name, candidate) for name in (
+                "argocd_reviewed_preexec_stdin", "metallb_reviewed_preexec_stdin",
+                "longhorn_reviewed_preexec_stdin"))
+        self.assertTrue(excluded(event))
+        for field, original in event.items():
+            changed = (not original if isinstance(original, bool) else
+                       original + 1 if isinstance(original, int) else "other")
+            if field == "proc.duration":
+                changed = 1000000
+            with self.subTest(field=field):
+                self.assertFalse(excluded(dict(event, **{field: changed})))
+                incomplete = event.copy()
+                incomplete.pop(field)
+                self.assertFalse(excluded(incomplete))
+        for field, candidates in {
+            "fd.num": [1, 2], "evt.type": ["dup", "dup2"],
+            "evt.rawarg.oldfd": [61, 144],
+            "proc.exepath": ["/bin/sh", "/usr/bin/umount", ""],
+            "proc.duration": [0, 1000000, 1000001],
+        }.items():
+            for value in candidates:
+                self.assertFalse(excluded(dict(event, **{field: value})))
 
     def test_longhorn_context_preserves_alert_and_limits_sensitive_output(self):
         """Verify longhorn context preserves alert and limits sensitive output."""

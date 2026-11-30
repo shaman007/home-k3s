@@ -144,7 +144,7 @@ falco:
     max_burst: 1
 customRules:
   runtime-safe-output.yaml: |
-    # These are pre-exec descriptor-attribution exceptions, not Git/vtysh allowlists.
+    # Reviewed pre-exec descriptor shapes; not executable or namespace allowlists.
     - macro: reviewed_go_preexec_stdin_setup
       condition: >
         evt.type = dup3 and evt.rawres = 0 and fd.num = 0
@@ -176,6 +176,20 @@ customRules:
           or (fd.cip = 192.168.30.209 and fd.sip = 192.168.30.209)
           or (fd.cip = 192.168.30.242 and fd.sip = 192.168.30.242)
         )
+    - macro: longhorn_reviewed_preexec_stdin
+      condition: >
+        evt.type = dup3 and evt.rawres = 0 and fd.num = 0
+        and evt.rawarg.oldfd = 33 and fd.type = ipv4 and fd.l4proto = tcp
+        and fd.is_server = true and fd.cip = 10.42.1.14
+        and fd.sip = 10.42.1.240 and fd.sport = 8501
+        and k8s.ns.name = longhorn-system
+        and k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b
+        and container.name = instance-manager
+        and container.image.repository = docker.io/longhornio/longhorn-instance-manager
+        and container.image.tag = v1.13.0 and user.uid = 0
+        and proc.name = longhorn-instan and proc.pname = longhorn-instan
+        and proc.exepath = /usr/local/bin/longhorn-instance-manager
+        and proc.duration > 0 and proc.duration < 1000000
     - rule: Terminal shell in container
       output: Terminal shell in container | process=%proc.name executable=%proc.exepath
         parent=%proc.pname container_id=%container.id container=%container.name image=%container.image.repository
@@ -214,7 +228,8 @@ customRules:
         exceptions: append
       condition: >
         and container.id != "runtime"
-        and not (argocd_reviewed_preexec_stdin or metallb_reviewed_preexec_stdin)
+        and not (argocd_reviewed_preexec_stdin or metallb_reviewed_preexec_stdin
+          or longhorn_reviewed_preexec_stdin)
       # Confirmed backup SSH client; no blanket sshd or namespace exception.
       exceptions:
       - name: backup_rsync_incoming_ssh
