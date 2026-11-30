@@ -299,3 +299,36 @@ five findings. The reviewed source yields zero; `--disable-nosem` on that same
 source still finds all five annotated boundaries. Plain scanning without
 `--taint-intrafile` does not reproduce the three process findings and is not an
 adequate acceptance check. No SARIF findings are filtered out by the adapter.
+
+### CI timeout and the final two findings on `2c41bb28`
+
+The failed `Validate Kubernetes` run was a 12-second Node subprocess timeout in
+`test_http_requires_200_without_redirect`. HTTP readiness now destroys the
+response/request after reading the status instead of retaining an unfinished
+body. Its absolute timeout resolves failure explicitly. The regression fixture
+covers 200/302/503, headers without an ending body, and a server sending no
+headers, with explicit fixture-server cleanup and a 2.5-second deadline.
+The old probe exits through that deadline; the revised probe completes in about
+0.6 seconds. Native-client tests resolve the system runtimes verified by CI,
+independently of a different preinstalled Node earlier in PATH.
+
+R0801 **9247** was reproducible only after preserving Codacy's actual file order:
+Analysis CLI 7.9.25 uses Scala 2.12.19 immutable sets of relative `Path` values,
+and its Pylint adapter invokes ten files at a time. Reproducing that order with
+Pylint 3.3.9 identified the real duplicated code in
+`test_mail_capability_guards` and `test_openbao_tls_reload`: OpenSSL certificate
+arguments. The reported `test_runtime_fixture_safety.py:1` is the final module
+of that group, not either duplicated source. Both fixtures now use the same
+`fixture_certificate_args` helper; the same ten-file group changes from one
+R0801 to zero. No similarity rule or file is excluded.
+
+CodeQL **9665** was dismissed as a false positive with the owner's approval,
+verified by read-back. Its recorded path started at the variable named
+`secret`, although only `ca.crt` was written. The source now distinguishes
+`tls_bundle` from `public_certificate`, using the analyzer's existing public
+certificate classification rather than introducing a broad query exclusion.
+`public_ca_certificate` accepts only a PEM certificate chain successfully parsed
+by the TLS library; private keys, mixed certificate/key bundles and malformed
+material are rejected before persistence. The exception therefore applies only
+to the public CA trust anchor. Credential/private-key storage and logging checks
+remain enabled, and fresh CodeQL analysis must confirm remote reconciliation.

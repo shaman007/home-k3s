@@ -18,7 +18,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/application-startup-gate: 03554aa36669116e354d55a28174e6103f782628e8b1dfdefb99de5fabd4207d
+        checksum/application-startup-gate: d5510af1d52799569b91e59dad9aeba7c4da6fa6a01daf6faa0a9dde11ddd10c
       labels:
         app: ferretdb
     spec:

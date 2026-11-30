@@ -59,15 +59,23 @@ data:
       ferretdb: 'http://ferretdb.spotify.svc.cluster.local:8088/debug/readyz',
       spotify: 'http://server.spotify.svc.cluster.local:8080/',
     };
-    function probe(url) {
+    function probe(url, timeoutMs = 4000) {
       return new Promise((resolve) => {
-        const req = http.get(url, { agent: false }, (res) => {
-          res.resume();
+        let finished = false;
+        const finish = (ok) => {
+          if (finished) return;
+          finished = true;
           clearTimeout(timer);
-          resolve(res.statusCode === 200);
+          req.destroy();
+          resolve(ok);
+        };
+        const req = http.get(url, { agent: false }, (res) => {
+          // Readiness depends on status only; never wait for an unbounded response body.
+          res.destroy();
+          finish(res.statusCode === 200);
         });
-        const timer = setTimeout(() => req.destroy(), 4000);
-        req.on('error', () => { clearTimeout(timer); resolve(false); });
+        const timer = setTimeout(() => finish(false), timeoutMs);
+        req.once('error', () => finish(false));
       });
     }
     module.exports = { probe };

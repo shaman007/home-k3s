@@ -29,7 +29,7 @@ def run_native(runtime, arguments, **kwargs):
         raise ValueError("Only fixture input and environment overrides are allowed")
     if runtime not in {"php", "node", "sh"}:
         raise ValueError("Unexpected runtime")
-    executable = shutil.which(runtime)
+    executable = shutil.which(runtime, path="/usr/bin:/bin")
     if executable is None:
         raise RuntimeError("Install required startup test runtime: " + runtime)
     # Runtime names and arguments come only from the reviewed tests in this file.
@@ -101,9 +101,7 @@ class LiteralConfigTests(unittest.TestCase):
         )
         for value in ["getenv('DO_NOT_EXPOSE')", "'a'.'b'"]:
             self.assertEqual(
-                self.parse(
-                    "<?php define('DB_PASSWORD'," + value + ");", "wordpress"
-                ).returncode,
+                self.parse("<?php define('DB_PASSWORD'," + value + ");", "wordpress").returncode,
                 1,
             )
         self.assertEqual(
@@ -149,18 +147,14 @@ class NativeClientTests(unittest.TestCase):
         """Sql success and bad auth are distinct and sanitized."""
         success = self.shell_probe("psql", "echo 1\n", "postgres")
         self.assertEqual(success.returncode, 0, success.stderr)
-        failure = self.shell_probe(
-            "psql", "echo DO_NOT_EXPOSE >&2\necho 1\nexit 1\n", "postgres"
-        )
+        failure = self.shell_probe("psql", "echo DO_NOT_EXPOSE >&2\necho 1\nexit 1\n", "postgres")
         self.assertEqual(failure.returncode, 1)
         self.assertNotIn("DO_NOT_EXPOSE", failure.stdout + failure.stderr)
         self.assertIn("timeout", failure.stdout)
 
     def test_valkey_error_reply_cannot_open_gate(self):
         """Valkey error reply cannot open gate."""
-        self.assertEqual(
-            self.shell_probe("valkey-cli", "echo PONG\n", "valkey").returncode, 0
-        )
+        self.assertEqual(self.shell_probe("valkey-cli", "echo PONG\n", "valkey").returncode, 0)
         failure = self.shell_probe("valkey-cli", "echo NOAUTH\n", "valkey")
         self.assertEqual(failure.returncode, 1)
         self.assertNotIn("NOAUTH", failure.stdout + failure.stderr)
@@ -199,15 +193,30 @@ class NativeClientTests(unittest.TestCase):
         """Http requires 200 without redirect."""
         source = """const http=require('node:http');
 const {probe}=require(process.argv[1]);
-(async()=>{const s=http.createServer((q,r)=>{r.writeHead(Number(q.url.slice(1)));r.end();});
+(async()=>{
+const s=http.createServer((q,r)=>{
+  if(q.url==='/stalled') return;
+  if(q.url==='/headers') {r.writeHead(200);r.flushHeaders();return;}
+  r.writeHead(Number(q.url.slice(1)));r.end();
+});
 await new Promise(r=>s.listen(0,'127.0.0.1',r));
-try {let results=[];
-for(const status of [200,302,503]) {
-results.push(await probe('http://127.0.0.1:'+s.address().port+'/'+status));}
-console.log(JSON.stringify(results));}finally{s.close();}})();"""
+const deadline=setTimeout(()=>process.exit(2),2500);
+try {
+  const base='http://127.0.0.1:'+s.address().port;
+  const results=[];
+  for(const path of ['/200','/302','/503','/headers','/stalled']) {
+    results.push(await probe(base+path,500));
+  }
+  console.log(JSON.stringify(results));
+} finally {
+  clearTimeout(deadline);
+  s.closeAllConnections();
+  await new Promise(r=>s.close(r));
+}
+})();"""
         result = run_native("node", ["-e", source, str(BOOT / "probe_http.cjs")])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout), [True, False, False])
+        self.assertEqual(json.loads(result.stdout), [True, False, False, True, False])
 
 
 class ApplicationSourceTests(unittest.TestCase):
@@ -272,9 +281,7 @@ class ApplicationSourceTests(unittest.TestCase):
     def test_gate_memory_requests_respect_real_namespace_minimums(self):
         """Catch Pod admission failures before Argo replaces a working replica."""
         ranges = {}
-        for document in yaml.safe_load_all(
-            (ROOT / "namespaces/limit-ranges.yaml").read_text()
-        ):
+        for document in yaml.safe_load_all((ROOT / "namespaces/limit-ranges.yaml").read_text()):
             for limit in document["spec"]["limits"]:
                 if limit["type"] == "Container":
                     minimum = limit.get("min", {}).get("memory")
@@ -290,9 +297,7 @@ class ApplicationSourceTests(unittest.TestCase):
                     continue
                 request = gate["resources"]["requests"]["memory"]
                 self.assertTrue(request.endswith("Mi"))
-                self.assertGreaterEqual(
-                    int(request[:-2]), ranges.get(namespace, 0), relative
-                )
+                self.assertGreaterEqual(int(request[:-2]), ranges.get(namespace, 0), relative)
 
     def test_firefox_checks_both_databases_without_exporting_url_credentials(self):
         """Two schemas use the app password ref; no root credential or URL is copied."""
@@ -317,9 +322,7 @@ class ApplicationSourceTests(unittest.TestCase):
             result = original(path, name)
             if name == "syncserver":
                 entry = next(
-                    e
-                    for e in result["env"]
-                    if e["name"] == "SYNC_TOKENSERVER__DATABASE_URL"
+                    e for e in result["env"] if e["name"] == "SYNC_TOKENSERVER__DATABASE_URL"
                 )
                 entry["value"] = "mysql://sync:PRIVATE_PASSWORD@mysql:3306/tokenserver"
             return result

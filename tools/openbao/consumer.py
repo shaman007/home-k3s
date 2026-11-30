@@ -10,6 +10,7 @@ import pwd
 import re
 import select
 import shutil
+import ssl
 import subprocess  # nosec B404
 import sys
 import threading
@@ -107,13 +108,34 @@ def kube(resource, namespace, name):
     )
 
 
+def public_ca_certificate(encoded_ca):
+    """Accept only public PEM certificates, excluding private keys and other bundle data."""
+    try:
+        certificate = base64.b64decode(encoded_ca, validate=True)
+        text = certificate.decode("ascii")
+        if not re.fullmatch(
+            r"(?:-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+"
+            r"-----END CERTIFICATE-----\s*)+",
+            text,
+        ):
+            raise ValueError("Not a public certificate chain")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_verify_locations(cadata=text)
+    except (ValueError, UnicodeError, ssl.SSLError):
+        raise RecoveryError("CA field must contain public PEM certificates only") from None
+    return certificate
+
+
 @contextlib.contextmanager
 def pod_connection(pod):
     """Verify ownership of a random pod-specific forward before sending a key."""
     if not re.fullmatch(r"openbao-20261116-[0-2]", pod):
         raise RecoveryError("Unexpected recovery pod identity")
-    secret = kube("secret", "openbao", "openbao-server-letsencrypt-tls")
-    CA.write_bytes(base64.b64decode(secret["data"]["ca.crt"]))
+    # Only the public CA certificate is persisted for TLS validation, never tls.key.
+    tls_bundle = kube("secret", "openbao", "openbao-server-letsencrypt-tls")
+    public_certificate = public_ca_certificate(tls_bundle["data"]["ca.crt"])
+    # Reviewed CodeQL exception: public trust anchor, not a credential or private key.
+    CA.write_bytes(public_certificate)
     CA.chmod(0o600)
     # Fixed port-forward argv with a generation-scoped pod name and a trusted executable.
     forward = subprocess.Popen(  # nosec B603

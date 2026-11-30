@@ -1,15 +1,18 @@
 """Exercise security boundaries changed while remediating scanner findings."""
 
 import contextlib
+import base64
 import importlib.util
 import io
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 import urllib.request
 
 from tools.openbao import recovery
+from tools.security.probe_commands import fixture_certificate_args, run_command
 from tools.ops import monitoring_api
 from tests.runtime_binary import fixture_binary, wait_for_ready
 
@@ -24,6 +27,26 @@ with patch.dict(sys.modules, {"recovery": recovery}):
 
 class ScanRemediationBoundaryTests(unittest.TestCase):
     """Keep credential diagnostics private and process/HTTP targets explicit."""
+
+    def test_ca_exception_accepts_only_public_certificates(self):
+        """A private key or mixed PEM bundle must fail before any certificate persistence."""
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            run_command(
+                fixture_certificate_args(
+                    directory, "/CN=fixture.invalid", "subjectAltName=IP:127.0.0.1"
+                ),
+                check=True,
+                capture_output=True,
+            )
+            certificate = (directory / "tls.crt").read_bytes()
+            key = (directory / "tls.key").read_bytes()
+            self.assertEqual(
+                certificate, CONSUMER.public_ca_certificate(base64.b64encode(certificate))
+            )
+            for material in (key, certificate + key, b"not a certificate"):
+                with self.subTest(kind=material[:20]), self.assertRaises(recovery.RecoveryError):
+                    CONSUMER.public_ca_certificate(base64.b64encode(material))
 
     def test_recovery_errors_never_print_secret_derived_exception_text(self):
         """A future recovery exception must not become an accidental logging channel."""

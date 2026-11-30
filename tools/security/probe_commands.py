@@ -22,20 +22,12 @@ def run_command(arguments, *, timeout=90, **options):
         raise TypeError("Probe command arguments must resolve to text")
     if options.keys() - {"check", "capture_output", "text", "input"}:
         raise TypeError("Unsupported probe subprocess option")
-    if (
-        not isinstance(timeout, (int, float))
-        or not math.isfinite(timeout)
-        or timeout <= 0
-    ):
+    if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Probe subprocess timeout must be finite and positive")
     program = arguments[0]
     if os.path.dirname(program) and not os.path.isabs(program):
-        raise ValueError(
-            "Probe executables must be system names or explicit absolute paths"
-        )
-    executable = (
-        program if os.path.isabs(program) else shutil.which(program, path=SYSTEM_PATH)
-    )
+        raise ValueError("Probe executables must be system names or explicit absolute paths")
+    executable = program if os.path.isabs(program) else shutil.which(program, path=SYSTEM_PATH)
     if not executable or not os.path.isabs(executable):
         raise FileNotFoundError("Probe executable unavailable in trusted system paths")
     check = options.pop("check", False)
@@ -101,3 +93,25 @@ def cleanup_fixture_volume(runner, container, volume):
     if container:
         runner(["podman", "rm", "-f", container])
     runner(["podman", "volume", "rm", volume])
+
+
+def fixture_certificate_args(directory, subject, alternative):
+    """Build one-day self-signed TLS material only for an owned disposable fixture."""
+    return [
+        "/usr/bin/openssl",
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-days",
+        "1",
+        "-subj",
+        subject,
+        "-addext",
+        alternative,
+        "-keyout",
+        os.fspath(directory / "tls.key"),
+        "-out",
+        os.fspath(directory / "tls.crt"),
+    ]

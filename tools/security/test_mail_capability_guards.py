@@ -16,7 +16,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import yaml
-from probe_commands import run_command
+from probe_commands import run_command, fixture_certificate_args
 
 ROOT = Path(__file__).resolve().parents[2]
 CAPS = [
@@ -34,9 +34,7 @@ CAPS = [
 
 def run(args):
     """Run the probe command and fail when its expected execution does not succeed."""
-    return run_command(
-        args, check=True, capture_output=True, text=True, timeout=90
-    ).stdout.strip()
+    return run_command(args, check=True, capture_output=True, text=True, timeout=90).stdout.strip()
 
 
 def command(name):
@@ -87,33 +85,12 @@ def retry(action):
 
 def create_certificate(d):
     """Generate a disposable TLS identity for only the local mail fixtures."""
-    run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-days",
-            "1",
-            "-subj",
-            "/CN=guard.invalid",
-            "-addext",
-            "subjectAltName=IP:127.0.0.1",
-            "-keyout",
-            str(d / "tls.key"),
-            "-out",
-            str(d / "tls.crt"),
-        ]
-    )
+    run(fixture_certificate_args(d, "/CN=guard.invalid", "subjectAltName=IP:127.0.0.1"))
 
 
 def start_dovecot(d):
     """Validate the reviewed daemon and mount only disposable configuration and storage."""
-    config = yaml.safe_load((ROOT / "mail/config-map-dovecot-cf.yaml").read_text())[
-        "data"
-    ]
+    config = yaml.safe_load((ROOT / "mail/config-map-dovecot-cf.yaml").read_text())["data"]
     args, container = command("dovecot")
     args += [
         "-p",
@@ -144,9 +121,7 @@ def start_dovecot(d):
                 "90-sieve",
             ]
         },
-        "mastodon-registration-bounces.sieve": (
-            "sieve-before/mastodon-registration-bounces.sieve"
-        ),
+        "mastodon-registration-bounces.sieve": ("sieve-before/mastodon-registration-bounces.sieve"),
     }
     for key, destination in mapping.items():
         p = d / key
@@ -166,9 +141,7 @@ def start_dovecot(d):
 
 def check_imap(dovecot, context):
     """Verify TLS, fixture login, read-only INBOX selection and NOOP."""
-    client = imaplib.IMAP4_SSL(
-        "127.0.0.1", port(dovecot, 993), ssl_context=context, timeout=3
-    )
+    client = imaplib.IMAP4_SSL("127.0.0.1", port(dovecot, 993), ssl_context=context, timeout=3)
     try:
         if not client.login("guard", "disposable-guard-password")[0] == "OK":
             raise AssertionError
@@ -236,16 +209,12 @@ def bind_postfix_config(d, args, config, milter, fixture_domain):
     ]:
         value = config[key]
         if key == "config":
-            value = value.replace(
-                "dovecot-sasl.mail.svc.cluster.local:1234", "127.0.0.1:1234"
-            )
+            value = value.replace("dovecot-sasl.mail.svc.cluster.local:1234", "127.0.0.1:1234")
             # Default capability probe disables milters; integration uses loopback only.
             endpoint = "inet:" + milter if milter else ""
             overrides = {"smtpd_milters": endpoint, "non_smtpd_milters": endpoint}
             if fixture_domain:
-                value = value.replace(
-                    "dovecot-lmtp.mail.svc.cluster.local:24", "127.0.0.1:24"
-                )
+                value = value.replace("dovecot-lmtp.mail.svc.cluster.local:24", "127.0.0.1:24")
                 overrides.update(
                     mydomain=fixture_domain,
                     myorigin=fixture_domain,
