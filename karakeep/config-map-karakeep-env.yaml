@@ -14,6 +14,7 @@ data:
   MEILI_ADDR: http://meilisearch.karakeep.svc.cluster.local:7700
   BROWSER_WEB_URL: http://chrome.karakeep.svc.cluster.local:9222
   DATA_DIR: /data
+  DB_WAL_MODE: "true"
   KARAKEEP_VERSION: release
   CRAWLER_NUM_WORKERS: "1"
   CRAWLER_FULL_PAGE_ARCHIVE: "true"
