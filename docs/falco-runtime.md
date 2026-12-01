@@ -125,6 +125,7 @@ process name, source fd, socket direction, client/server IP and server port:
 | same | same | 16 | `10.42.0.193 -> 140.82.121.4:443` | client |
 | `metallb-system/metallb-frr-k8s-*` | `quay.io/frrouting/frr:10.6.2`, 100, `frr-metrics` | 11 | `192.168.30.100 -> 192.168.30.100:9141` | client |
 | same | same | 11 | `192.168.30.209 -> 192.168.30.209:9141` | client |
+| same | same | 10 | `192.168.30.209 -> 192.168.30.209:9141` | client |
 | same | same | 11 | `192.168.30.242 -> 192.168.30.242:9141` | client |
 
 The post-publication check caught the third-node event at 2026-11-28
@@ -402,3 +403,22 @@ caused Loki gateway POST rate-limit failures; the final Pod/fd scope restored
 delivery. Check Sidekick destination error counters as well as sensor drops: zero
 sensor drops alone does not prove delivery to Loki. Do not expand this to all
 managers without measuring the resulting event rate.
+
+### FRR descriptor 10 and notification time (2026-12-01)
+
+The event at 22:21:36.005430089 UTC on w386 used oldfd 10 rather than 11.
+PID 173034 in container a40b8908a762 executed `/usr/bin/vtysh` at process age
+204339 ns and exited at age 13344207 ns. The new descriptor is accepted only
+for the reviewed same-node 192.168.30.209 TCP/9141 pair, with all common guards.
+Other nodes still require descriptor 11. This change requires GitOps publication.
+
+Falcosidekick 2.35.1 sends no startsAt, only endsAt = event time + expiresafter
+(900 seconds). Alertmanager fills missing startsAt from endsAt. Consequently the
+old email template displayed the expiry as Started, 15 minutes after the event.
+Falco emails now display Event time from the original output timestamp, explicitly
+in UTC; unavailable timestamps are reported rather than inferred. This is the
+latest event time, not necessarily the start of a grouped alert. Other sources
+retain Started in Europe/Prague. Expiry and delivery behavior are unchanged.
+
+Sources: [Sidekick payload](https://github.com/falcosecurity/falcosidekick/blob/2.35.1/outputs/alertmanager.go),
+[Alertmanager defaulting](https://github.com/prometheus/alertmanager/blob/v0.35.1/api/v2/api.go).

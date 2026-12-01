@@ -120,6 +120,26 @@ class EmailRenderingTests(unittest.TestCase):
             "Review · Secret read outside exceptions · w386", self.render(data, "subject")
         )
 
+    def test_falco_event_time_does_not_use_expiry_as_start(self):
+        """Sidekick omits startsAt; Alertmanager copies its future endsAt."""
+        data = fixture(
+            "Redirect STDOUT/STDIN to Network Connection in Container",
+            source="falco",
+            job="falco",
+        )
+        alert = data["alerts"][0]
+        alert["startsAt"] = alert["endsAt"] = "2026-12-01T22:36:36.005Z"
+        alert["annotations"]["description"] = (
+            "22:21:36.005430089: Warning Redirect STDOUT/STDIN | process=frr-metrics"
+        )
+        for part in ("text", "html"):
+            rendered = self.render(data, part)
+            self.assertIn("22:21:36.005430089 UTC", rendered)
+            self.assertNotIn("Started:", rendered)
+            self.assertNotIn("23:36:36", rendered)
+        alert["annotations"]["description"] = "No event timestamp"
+        self.assertIn("unavailable; see event details", self.render(data))
+
     def test_group_keeps_each_target_and_html_escapes_payload(self):
         """Verify group keeps each target and html escapes payload."""
         data = fixture(

@@ -219,8 +219,15 @@ data:
     {{ define "homelab.email.subject" -}}
     {{ template "homelab.email.importance" . }} · {{ with index .Alerts 0 }}{{ template "homelab.email.title" . }}{{ end }}{{ with .CommonLabels.application }} · {{ . }}{{ else }}{{ with .CommonLabels.k8s_ns_name }} · {{ . }}{{ else }}{{ if ne .CommonLabels.job "kubernetes-audit" }}{{ with .CommonLabels.namespace }} · {{ . }}{{ end }}{{ end }}{{ end }}{{ end }}{{ with .CommonLabels.persistentvolumeclaim }} · {{ . }}{{ else }}{{ with .CommonLabels.job_name }} · {{ . }}{{ else }}{{ with .CommonLabels.service }} · {{ . }}{{ else }}{{ with .CommonLabels.k8s_pod_name }} · {{ . }}{{ else }}{{ with .CommonLabels.pod }} · {{ . }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ with .CommonLabels.node }} · {{ . }}{{ end }}{{ if eq .CommonLabels.alertname "TargetDown" }}{{ with .CommonLabels.job }} · {{ . }}{{ end }}{{ end }}{{ if gt (len .Alerts) 1 }} · targets: {{ len .Alerts }}{{ end }}
     {{- end }}
+    {{ define "homelab.email.event-time" -}}
+    {{- if match "^[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]+: " .Annotations.description -}}
+    {{- reReplaceAll "^([0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]+): .*" "$1 UTC" .Annotations.description -}}
+    {{- else -}}unavailable; see event details{{- end -}}
+    {{- end }}
     {{ define "homelab.email.details" }}
-    Started: {{ .StartsAt | tz "Europe/Prague" | date "02.01.2006 15:04:05 MST" }}
+    {{ if eq .Labels.source "falco" }}Event time: {{ template "homelab.email.event-time" . }}
+    {{ else }}Started: {{ .StartsAt | tz "Europe/Prague" | date "02.01.2006 15:04:05 MST" }}
+    {{ end }}
     {{ if eq .Status "resolved" }}Status: resolved
     {{ else }}Status: firing
     {{ end }}{{ with .Labels.outcome }}Outcome: {{ if eq . "allowed" }}request allowed{{ else if eq . "denied" }}request denied{{ else if eq . "failed" }}request failed{{ else if eq . "dry-run" }}dry run; no changes applied{{ else }}{{ . }}{{ end }}
@@ -258,7 +265,9 @@ data:
     {{ end }}{{ end }}Rule: {{ .Labels.alertname }}
     {{ end }}
     {{ define "homelab.email.details.html" }}
-    <strong>Started:</strong> {{ .StartsAt | tz "Europe/Prague" | date "02.01.2006 15:04:05 MST" }}
+    {{ if eq .Labels.source "falco" }}<strong>Event time:</strong> {{ template "homelab.email.event-time" . }}
+    {{ else }}<strong>Started:</strong> {{ .StartsAt | tz "Europe/Prague" | date "02.01.2006 15:04:05 MST" }}
+    {{ end }}
     {{ if eq .Status "resolved" }}<strong>Status:</strong> resolved
     {{ else }}<strong>Status:</strong> firing
     {{ end }}{{ with .Labels.outcome }}<strong>Outcome:</strong> {{ if eq . "allowed" }}request allowed{{ else if eq . "denied" }}request denied{{ else if eq . "failed" }}request failed{{ else if eq . "dry-run" }}dry run; no changes applied{{ else }}{{ . }}{{ end }}
