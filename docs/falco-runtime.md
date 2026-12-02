@@ -123,11 +123,9 @@ process name, socket direction, client/server IP and server port:
 | `argocd/argocd-repo-server-*` | `quay.io/argoproj/argocd:v3.6.3`, 999, `argocd-repo-ser` | any | `10.42.1.220 -> 10.42.0.193:8081` | server |
 | same | same | any | `127.0.0.1 -> 127.0.0.1:8081` | server |
 | same | same | any | `10.42.0.193 -> 140.82.121.4:443` | client |
-| `metallb-system/metallb-frr-k8s-*` | `quay.io/frrouting/frr:10.6.2`, 100, `frr-metrics` | 11 | `192.168.30.100 -> 192.168.30.100:9141` | client |
-| same | same | 10 | `192.168.30.100 -> 192.168.30.100:9141` | client |
-| same | same | 11 | `192.168.30.209 -> 192.168.30.209:9141` | client |
-| same | same | 10 | `192.168.30.209 -> 192.168.30.209:9141` | client |
-| same | same | 11 | `192.168.30.242 -> 192.168.30.242:9141` | client |
+| `metallb-system/metallb-frr-k8s-*` | `quay.io/frrouting/frr:10.6.2`, 100, `frr-metrics` | any | `192.168.30.100 -> 192.168.30.100:9141` | client |
+| same | same | any | `192.168.30.209 -> 192.168.30.209:9141` | client |
+| same | same | any | `192.168.30.242 -> 192.168.30.242:9141` | client |
 
 The post-publication check caught the third-node event at 2026-11-28
 09:35:50 UTC on `w386`. Its PID 52612 executed `/usr/bin/vtysh` 189 microseconds
@@ -437,3 +435,7 @@ and the same Argo workload and pre-exec constraints. Stderr stays alertable.
 
 Argo CD source descriptors are assigned at runtime. The reviewed socket and
 pre-exec constraints identify these cases independently of the source fd.
+
+On 2026-12-02 at 14:15:47 UTC the third FRR node (.242) also used oldfd 10.
+Falco linked the same PID and container to vtysh exec 210 microseconds later.
+The three reviewed FRR socket pairs now match regardless of source descriptor.

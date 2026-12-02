@@ -269,7 +269,6 @@ class FalcoRuntimeTest(unittest.TestCase):
                 "container.image.tag": "10.6.2",
                 "user.uid": 100,
                 "proc.name": "frr-metrics",
-                "evt.rawarg.oldfd": 11,
                 "fd.is_server": False,
                 "fd.sport": 9141,
             },
@@ -299,19 +298,6 @@ class FalcoRuntimeTest(unittest.TestCase):
             dict(frr, **{"fd.cip": address, "fd.sip": address})
             for address in ("192.168.30.100", "192.168.30.209", "192.168.30.242")
         ]
-
-        cases.append(
-            dict(
-                frr,
-                **{
-                    "evt.rawarg.oldfd": 10,
-                    "fd.cip": "192.168.30.209",
-                    "fd.sip": "192.168.30.209",
-                },
-            )
-        )
-
-        cases.append(dict(frr, **{"evt.rawarg.oldfd": 10, "fd.cip": "192.168.30.100", "fd.sip": "192.168.30.100"}))
 
         def excluded(event):
             return any(
@@ -354,8 +340,6 @@ class FalcoRuntimeTest(unittest.TestCase):
                 incomplete.pop(field)
                 self.assertFalse(excluded(incomplete), field)
         self.assertFalse(excluded(dict(cases[-1], **{"fd.cip": "192.168.30.209"})))
-        for address in ("192.168.30.242",):
-            self.assertFalse(excluded(dict(cases[-1], **{"fd.cip": address, "fd.sip": address})))
         self.assertFalse(excluded(dict(cases[2], **{"fd.sip": "140.82.121.5"})))
         self.assertFalse(excluded(dict(cases[2], **{"proc.exepath": "/usr/bin/git"})))
 

@@ -178,11 +178,9 @@ customRules:
         and container.image.tag = 10.6.2 and user.uid = 100 and proc.name = frr-metrics
         and fd.is_server = false and fd.sport = 9141
         and (
-          (evt.rawarg.oldfd = 11 and fd.cip = 192.168.30.100 and fd.sip = 192.168.30.100)
-          or (evt.rawarg.oldfd = 10 and fd.cip = 192.168.30.100 and fd.sip = 192.168.30.100)
-          or (evt.rawarg.oldfd = 11 and fd.cip = 192.168.30.209 and fd.sip = 192.168.30.209)
-          or (evt.rawarg.oldfd = 10 and fd.cip = 192.168.30.209 and fd.sip = 192.168.30.209)
-          or (evt.rawarg.oldfd = 11 and fd.cip = 192.168.30.242 and fd.sip = 192.168.30.242)
+          (fd.cip = 192.168.30.100 and fd.sip = 192.168.30.100)
+          or (fd.cip = 192.168.30.209 and fd.sip = 192.168.30.209)
+          or (fd.cip = 192.168.30.242 and fd.sip = 192.168.30.242)
         )
     - macro: longhorn_reviewed_preexec_stdin
       condition: >
