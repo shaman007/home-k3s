@@ -52,7 +52,7 @@ spec:
                 - KILL
                 - SETGID
                 - SETUID
-          image: harbor.andreybondarenko.com/dockerhub/linuxserver/plex:1.43.5
+          image: harbor.andreybondarenko.com/dockerhub/linuxserver/plex:1.43.6
           imagePullPolicy: IfNotPresent
           env:
             # Match the owner of the local media tree so Plex can traverse and
