@@ -106,7 +106,7 @@ made that a particular upstream patch fixes these events. The exception is an
 explicitly reviewed noise classification, not authentication or proof that every
 connection from these workloads is safe.
 
-The redirect condition excludes only `argocd_reviewed_preexec_stdin` and
+The redirect condition excludes only `argocd_reviewed_preexec_redirect` and
 `metallb_reviewed_preexec_stdin`, using the common guard
 `reviewed_go_preexec_stdin_setup`: successful **dup3 to stdin (fd/result 0)**,
 IPv4 TCP, **empty executable path**, process age **greater than 0 and less than
@@ -428,3 +428,9 @@ On 2026-12-02 at 04:29:10.696085083 UTC, oldfd 10 also recurred on
 192.168.30.100. Loki correlated PID 183847/container f787d0441311 from clone
 through `/usr/bin/vtysh` exec at age 214971 ns and exit at age 14404963 ns.
 That exact node pair now accepts oldfd 10; .242 still requires 11.
+
+On 2026-12-02 at 10:07:44 UTC, Loki linked Argo repo-server PID 257415
+(container f11c2c3d3439) to a successful `/usr/bin/git` exec 221 microseconds
+after the stdout warning. The separate stdout branch covers only oldfd 20 to
+fd/result 1 with client-side attribution for 10.42.1.220 to 10.42.0.193:8081
+and the same Argo workload and pre-exec constraints. Stderr stays alertable.

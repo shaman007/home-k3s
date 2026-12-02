@@ -160,7 +160,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertEqual(
             (
                 'and container.id != "runtime" and not '
-                "(argocd_reviewed_preexec_stdin or "
+                "(argocd_reviewed_preexec_redirect or "
                 "metallb_reviewed_preexec_stdin or longhorn_reviewed_preexec_stdin)"
             ),
             " ".join(redirect["condition"].split()),
@@ -234,7 +234,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertEqual(
             {
                 "reviewed_go_preexec_stdin_setup",
-                "argocd_reviewed_preexec_stdin",
+                "argocd_reviewed_preexec_redirect",
                 "metallb_reviewed_preexec_stdin",
                 "longhorn_reviewed_preexec_stdin",
             },
@@ -291,6 +291,11 @@ class FalcoRuntimeTest(unittest.TestCase):
                 (16, False, "10.42.0.193", "140.82.121.4", 443),
             ]
         ]
+        cases.append(dict(argo, **{
+            "evt.rawres": 1, "fd.num": 1, "evt.rawarg.oldfd": 20,
+            "fd.is_server": False, "fd.cip": "10.42.1.220",
+            "fd.sip": "10.42.0.193", "fd.sport": 8081,
+        }))
         cases += [
             dict(frr, **{"fd.cip": address, "fd.sip": address})
             for address in ("192.168.30.100", "192.168.30.209", "192.168.30.242")
@@ -312,7 +317,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         def excluded(event):
             return any(
                 reviewed_macro_matches(macros, name, event)
-                for name in ("argocd_reviewed_preexec_stdin", "metallb_reviewed_preexec_stdin")
+                for name in ("argocd_reviewed_preexec_redirect", "metallb_reviewed_preexec_stdin")
             )
 
         for event in cases:
@@ -326,9 +331,9 @@ class FalcoRuntimeTest(unittest.TestCase):
                 "proc.name": "sh",
                 "proc.exepath": "/bin/sh",
                 "evt.type": "dup2",
-                "evt.rawres": 1,
+                "evt.rawres": 2,
                 "evt.rawarg.oldfd": 99,
-                "fd.num": 1,
+                "fd.num": 2,
                 "fd.type": "ipv6",
                 "fd.l4proto": "udp",
                 "fd.is_server": not event["fd.is_server"],
@@ -390,7 +395,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         }
         def excluded(candidate):
             return any(reviewed_macro_matches(macros, name, candidate) for name in (
-                "argocd_reviewed_preexec_stdin", "metallb_reviewed_preexec_stdin",
+                "argocd_reviewed_preexec_redirect", "metallb_reviewed_preexec_stdin",
                 "longhorn_reviewed_preexec_stdin"))
         self.assertTrue(excluded(event))
         for field, original in event.items():
