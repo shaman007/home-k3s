@@ -200,12 +200,14 @@ const s=http.createServer((q,r)=>{
   r.writeHead(Number(q.url.slice(1)));r.end();
 });
 await new Promise(r=>s.listen(0,'127.0.0.1',r));
-const deadline=setTimeout(()=>process.exit(2),2500);
+const deadline=setTimeout(()=>process.exit(2),8000);
 try {
   const base='http://127.0.0.1:'+s.address().port;
   const results=[];
   for(const path of ['/200','/302','/503','/headers','/stalled']) {
-    results.push(await probe(base+path,500));
+    // Give responsive requests room for cold Node startup and CI scheduling.
+    // Keep an explicit short deadline for the deliberately stalled request.
+    results.push(await probe(base+path,path==='/stalled'?500:4000));
   }
   console.log(JSON.stringify(results));
 } finally {
