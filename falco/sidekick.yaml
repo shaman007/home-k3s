@@ -85,7 +85,7 @@ spec:
                   app: falcosidekick
       initContainers:
       - name: copy-hubble-client
-        image: quay.io/cilium/cilium:v1.20.5@sha256:aa72499f075ad729947ea91b026218aceba24f1a8e4534bf36b8368c7c561526
+        image: harbor.andreybondarenko.com/quay/cilium/cilium:v1.20.5@sha256:aa72499f075ad729947ea91b026218aceba24f1a8e4534bf36b8368c7c561526
         command: ["/bin/cp", "/usr/bin/hubble", "/hubble/hubble"]
         securityContext: &restricted
           allowPrivilegeEscalation: false
