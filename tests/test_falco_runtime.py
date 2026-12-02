@@ -278,21 +278,20 @@ class FalcoRuntimeTest(unittest.TestCase):
             dict(
                 argo,
                 **{
-                    "evt.rawarg.oldfd": oldfd,
                     "fd.is_server": role,
                     "fd.cip": client,
                     "fd.sip": server,
                     "fd.sport": port,
                 },
             )
-            for oldfd, role, client, server, port in [
-                (17, True, "10.42.1.220", "10.42.0.193", 8081),
-                (17, True, "127.0.0.1", "127.0.0.1", 8081),
-                (16, False, "10.42.0.193", "140.82.121.4", 443),
+            for role, client, server, port in [
+                (True, "10.42.1.220", "10.42.0.193", 8081),
+                (True, "127.0.0.1", "127.0.0.1", 8081),
+                (False, "10.42.0.193", "140.82.121.4", 443),
             ]
         ]
         cases.append(dict(argo, **{
-            "evt.rawres": 1, "fd.num": 1, "evt.rawarg.oldfd": 20,
+            "evt.rawres": 1, "fd.num": 1,
             "fd.is_server": False, "fd.cip": "10.42.1.220",
             "fd.sip": "10.42.0.193", "fd.sport": 8081,
         }))
@@ -332,7 +331,6 @@ class FalcoRuntimeTest(unittest.TestCase):
                 "proc.exepath": "/bin/sh",
                 "evt.type": "dup2",
                 "evt.rawres": 2,
-                "evt.rawarg.oldfd": 99,
                 "fd.num": 2,
                 "fd.type": "ipv6",
                 "fd.l4proto": "udp",
@@ -341,6 +339,11 @@ class FalcoRuntimeTest(unittest.TestCase):
                 "fd.sip": "203.0.113.10",
                 "fd.sport": 4444,
             }
+            if "evt.rawarg.oldfd" in event:
+                mutations["evt.rawarg.oldfd"] = 99
+            else:
+                for oldfd in (16, 17, 18, 20, 42, 4096):
+                    self.assertTrue(excluded(dict(event, **{"evt.rawarg.oldfd": oldfd})))
             for field, value in mutations.items():
                 with self.subTest(scope=event["k8s.ns.name"], field=field):
                     self.assertFalse(excluded(dict(event, **{field: value})))

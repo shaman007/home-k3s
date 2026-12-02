@@ -157,17 +157,17 @@ customRules:
         and container.image.tag = v3.6.3 and user.uid = 999 and proc.name = argocd-repo-ser
         and (
           (reviewed_go_preexec_stdin_setup and (
-              (evt.rawarg.oldfd = 17 and fd.is_server = true
+              (fd.is_server = true
                and fd.cip = 10.42.1.220 and fd.sip = 10.42.0.193 and fd.sport = 8081)
-              or (evt.rawarg.oldfd = 17 and fd.is_server = true
+              or (fd.is_server = true
                   and fd.cip = 127.0.0.1 and fd.sip = 127.0.0.1 and fd.sport = 8081)
-              or (evt.rawarg.oldfd = 16 and fd.is_server = false
+              or (fd.is_server = false
                   and fd.cip = 10.42.0.193 and fd.sip = 140.82.121.4 and fd.sport = 443)
           ))
           or (evt.type = dup3 and evt.rawres = 1 and fd.num = 1
               and fd.type = ipv4 and fd.l4proto = tcp
               and proc.exepath = "" and proc.duration > 0 and proc.duration < 1000000
-              and evt.rawarg.oldfd = 20 and fd.is_server = false
+              and fd.is_server = false
               and fd.cip = 10.42.1.220 and fd.sip = 10.42.0.193 and fd.sport = 8081)
         )
     - macro: metallb_reviewed_preexec_stdin

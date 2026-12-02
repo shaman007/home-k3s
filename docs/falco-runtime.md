@@ -116,13 +116,13 @@ that will run next. Parent name and container name are intentionally not trusted
 because their metadata was absent/transient in the original events.
 
 Every row also pins namespace, Pod prefix, image repository/tag, UID, short
-process name, source fd, socket direction, client/server IP and server port:
+process name, socket direction, client/server IP and server port:
 
 | Workload | Image / UID / process | oldfd | Client -> server | Socket role |
 | --- | --- | --- | --- | --- |
-| `argocd/argocd-repo-server-*` | `quay.io/argoproj/argocd:v3.6.3`, 999, `argocd-repo-ser` | 17 | `10.42.1.220 -> 10.42.0.193:8081` | server |
-| same | same | 17 | `127.0.0.1 -> 127.0.0.1:8081` | server |
-| same | same | 16 | `10.42.0.193 -> 140.82.121.4:443` | client |
+| `argocd/argocd-repo-server-*` | `quay.io/argoproj/argocd:v3.6.3`, 999, `argocd-repo-ser` | any | `10.42.1.220 -> 10.42.0.193:8081` | server |
+| same | same | any | `127.0.0.1 -> 127.0.0.1:8081` | server |
+| same | same | any | `10.42.0.193 -> 140.82.121.4:443` | client |
 | `metallb-system/metallb-frr-k8s-*` | `quay.io/frrouting/frr:10.6.2`, 100, `frr-metrics` | 11 | `192.168.30.100 -> 192.168.30.100:9141` | client |
 | same | same | 10 | `192.168.30.100 -> 192.168.30.100:9141` | client |
 | same | same | 11 | `192.168.30.209 -> 192.168.30.209:9141` | client |
@@ -431,6 +431,9 @@ That exact node pair now accepts oldfd 10; .242 still requires 11.
 
 On 2026-12-02 at 10:07:44 UTC, Loki linked Argo repo-server PID 257415
 (container f11c2c3d3439) to a successful `/usr/bin/git` exec 221 microseconds
-after the stdout warning. The separate stdout branch covers only oldfd 20 to
+after the stdout warning. The separate stdout branch covers successful duplication to
 fd/result 1 with client-side attribution for 10.42.1.220 to 10.42.0.193:8081
 and the same Argo workload and pre-exec constraints. Stderr stays alertable.
+
+Argo CD source descriptors are assigned at runtime. The reviewed socket and
+pre-exec constraints identify these cases independently of the source fd.

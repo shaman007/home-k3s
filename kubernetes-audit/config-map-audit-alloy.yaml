@@ -89,6 +89,8 @@ data:
           (and (eq .actor "system:serviceaccount:argocd:argocd-dex-server") (eq .target_namespace "argocd") (or (eq .verb "list") (eq .verb "watch")))
           (and (eq .actor "system:serviceaccount:argocd:argocd-notifications-controller") (eq .target_namespace "argocd") (or (eq .verb "list") (eq .verb "watch")))
           (and (eq .actor "system:serviceaccount:argocd:argocd-notifications-controller") (eq .target_namespace "argocd") (eq .verb "get") (or (eq .target_name "argocd-notifications-secret") (eq .target_name "argocd-secret")))
+          (and (eq .actor "system:serviceaccount:argocd:argocd-application-controller") (eq .target_namespace "argocd") (eq .verb "get") (or (eq .target_name "argocd-notifications-secret") (eq .target_name "argocd-secret")))
+          (and (eq .actor "system:serviceaccount:argocd:argocd-redis") (eq .target_namespace "argocd") (eq .verb "get") (eq .target_name "argocd-redis"))
           (and (eq .actor "system:serviceaccount:argocd:argocd-application-controller") (eq .target_namespace "kube-system") (eq .verb "get") (or (eq .target_name "cilium-ca") (eq .target_name "hubble-server-certs") (eq .target_name "hubble-relay-client-certs")))
           (and (eq .actor "system:serviceaccount:metallb-system:metallb-speaker") (eq .target_namespace "metallb-system") (or (eq .verb "list") (eq .verb "watch")))
           (and (eq .actor "system:serviceaccount:metallb-system:metallb-frr-k8s-controller") (eq .target_namespace "metallb-system") (or (eq .verb "list") (eq .verb "watch")))
