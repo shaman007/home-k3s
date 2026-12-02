@@ -761,10 +761,10 @@ class HisterFixtureGuardTests(unittest.TestCase):
             "image": "fixture-image",
             "env": [
                 {
-                    "name": "HISTER__SERVER__BASE_URL",
+                    "name": "NOGON__SERVER__BASE_URL",
                     "value": "https://production.invalid/",
                 },
-                {"name": "HISTER_DATA_DIR", "value": "/data"},
+                {"name": "NOGON_DATA_DIR", "value": "/data"},
             ],
         }
         with patch.object(probe, "run", return_value="fixture-container") as run:
@@ -782,9 +782,9 @@ class HisterFixtureGuardTests(unittest.TestCase):
         ):
             self.assertIn(guard, base)
             self.assertIn(guard, argv)
-        self.assertIn("HISTER__SERVER__BASE_URL=http://127.0.0.1:8080/", argv)
-        self.assertIn("HISTER_DATA_DIR=/data", argv)
-        self.assertNotIn("HISTER__SERVER__BASE_URL=https://production.invalid/", argv)
+        self.assertIn("NOGON__SERVER__BASE_URL=http://127.0.0.1:8080/", argv)
+        self.assertIn("NOGON_DATA_DIR=/data", argv)
+        self.assertNotIn("NOGON__SERVER__BASE_URL=https://production.invalid/", argv)
 
 
 class MetallbSpeakerGuardTests(unittest.TestCase):

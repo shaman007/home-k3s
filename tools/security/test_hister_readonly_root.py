@@ -112,7 +112,7 @@ def start_server(server, volume, cfg, pdf):
     for e in server["env"]:
         value = (
             "http://127.0.0.1:8080/"
-            if e["name"] == "HISTER__SERVER__BASE_URL"
+            if e["name"] == "NOGON__SERVER__BASE_URL"
             else e["value"]
         )
         args += ["-e", e["name"] + "=" + value]
@@ -155,7 +155,7 @@ def main():
                         "podman",
                         "exec",
                         cid,
-                        "/hister/hister",
+                        "/usr/local/bin/nogon",
                         "--server-url",
                         "http://127.0.0.1:8080",
                         *command,
@@ -186,7 +186,7 @@ def main():
             search()
             search("histerguardpdfunique", "fixture.pdf")
             command = [
-                "/hister/hister",
+                "/usr/local/bin/nogon",
                 "reindex",
                 "--server-url",
                 "http://127.0.0.1:8080",
@@ -203,9 +203,9 @@ def main():
                     "-v",
                     str(cfg) + ":/data/config.yaml:ro,z",
                     "-e",
-                    "HISTER_CONFIG=/data/config.yaml",
+                    "NOGON_CONFIG=/data/config.yaml",
                     "-e",
-                    "HISTER_DATA_DIR=/data",
+                    "NOGON_DATA_DIR=/data",
                     "--entrypoint",
                     command[0],
                     server["image"],

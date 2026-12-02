@@ -54,7 +54,7 @@ spec:
               mountPath: /data
       containers:
         - name: hister
-          image: harbor.andreybondarenko.com/github/asciimoo/hister:v0.22.0
+          image: harbor.andreybondarenko.com/github/asciimoo/nogon:v0.22.0
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 65532
@@ -66,15 +66,15 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
           env:
-            - name: HISTER__SERVER__METRICS
+            - name: NOGON__SERVER__METRICS
               value: "true"
-            - name: HISTER__SERVER__ADDRESS
+            - name: NOGON__SERVER__ADDRESS
               value: 0.0.0.0:8080
-            - name: HISTER__SERVER__BASE_URL
+            - name: NOGON__SERVER__BASE_URL
               value: "https://hister.andreybondarenko.com/"
-            - name: HISTER_CONFIG
+            - name: NOGON_CONFIG
               value: /data/config.yml
-            - name: HISTER_DATA_DIR
+            - name: NOGON_DATA_DIR
               value: /data
           ports:
             - name: http

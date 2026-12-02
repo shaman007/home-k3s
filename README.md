@@ -46,7 +46,7 @@ Applications include:
   Mozilla accounts for sign-in.
 - Immich, Plex, Minecraft, Home Assistant, Dawarich, Karakeep, and Your Spotify.
 - Open WebUI, Ollama, ComfyUI, NLLB, SearXNG, and Open Terminal.
-- Bastioncam, ConvertX, Stirling PDF, Hister, Year calendar, and Headlamp.
+- Bastioncam, ConvertX, Stirling PDF, Nogon (formerly Hister), Year calendar, and Headlamp.
 - MemPalace, RIPE Atlas, OONI, connectivity exporters, and the CA scanner UI.
 
 See each service directory and its matching `argocd/application-*.yaml` for
