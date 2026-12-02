@@ -1,5 +1,52 @@
 # Mastodon 4.7.6 → 5.0.0
 
+## Execution record — 2026-12-02
+
+The user authorized the build and live migration, accepting downtime. Dockerfiles
+commit `798467209c0b31bf0491848ab30600d87d1a800f` produced signed AMD64 image
+`harbor.andreybondarenko.com/library/mastodon:v5.0.0-798467209c0b@sha256:8e46d19c0978c925be239464a4ea4845f56d058e9a5f04f515f284817bc4d32a`.
+Build Job completed; Cosign verification and registry digest read-back passed.
+Actual container checks confirmed 5.0.0, Ruby 4.0.10 and both customizations.
+
+After draining all old application Pods and suspending both CronJobs, final
+PostgreSQL and Valkey backups were age-encrypted using the existing recovery
+recipient. Full PostgreSQL restore into an isolated RAM-only Pod passed, with
+matching counts: users=1, accounts=77188, statuses=837178,
+media_attachments=355010, bookmarks=18232. The archive had 1204 catalog entries.
+Valkey 9 RDB authentication and `VALKEY080` header checks passed. Cilium isolation
+was verified by a blocked TCP connection to the production database IP.
+
+All 20 pending migrations (including both post-deployment migrations) passed on
+the restored copy. Production migration ran once through a temporary Job using
+the existing startup-gate lock and full migration command, with `backoffLimit=0`.
+It completed in approximately four seconds. All 635 required image migration IDs
+are present in production. Canonical web init retains
+`MASTODON_ALLOW_PENDING_MIGRATIONS=false`; this separate-Job execution avoided a
+temporary Git setting that would permit future unattended migrations.
+
+Web, Sidekiq and streaming now run 5.0.0, Ready with zero restarts. Web init
+reports `already_applied`. Public health, streaming health, login page, six
+JS/CSS assets, public timeline, existing media and OIDC discovery passed. Actual
+web and Sidekiq versions were checked; OpenSearch ping passed, Sidekiq heartbeat
+was fresh and all six checked queues were empty. Both Prometheus scrapes were
+up. Spam importer preview passed without writes; bookmarked-media's one-day
+query and attachment associations passed. Authenticated SSO, authenticated
+streaming and test post/mail/federation writes were not exercised.
+
+Both CronJob suspend flags were restored to false. Four Mastodon-scoped one-hour
+silences were removed. The RAM restore Pod, its Cilium policy and migration Job
+were removed; production PVCs were unchanged. Private encrypted backups and
+validation records are retained at
+`~/.local/state/mastodon-upgrade/2026-12-02-5.0.0/`.
+
+GitOps handoff: the reviewed image changes still require user publication in
+home-k3s. Until that revision is available, both Mastodon Applications must stay
+paused to prevent reversion to 4.7.6. Restore their original automation and remove
+temporary pause controls only after checking the exact published image diff.
+Do not roll old Rails processes back onto the migrated schema automatically.
+
+## Original preparation
+
 Preparation on 2026-12-02; short downtime accepted. This document and the offline
 generator do not authorize a build, registry publication or live maintenance.
 Runtime manifests remain on 4.7.6 until a signed custom image exists.

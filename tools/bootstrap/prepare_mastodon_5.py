@@ -24,6 +24,10 @@ def build_job(source_ref):
     spec = copy.deepcopy(cron["spec"]["jobTemplate"]["spec"])
     pod = spec["template"]["spec"]
     checkout = next(c for c in pod["initContainers"] if c["name"] == "checkout")
+    checkout["resources"] = {
+        "requests": {"cpu": "10m", "memory": "32Mi"},
+        "limits": {"memory": "128Mi"},
+    }
     checkout["args"] = [
         "--ref=" + source_ref if a.startswith("--ref=") else a for a in checkout["args"]
     ]
