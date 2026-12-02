@@ -26,7 +26,7 @@ data:
         // only tailing containers scheduled onto the current node.
         rule {
             source_labels = ["__meta_kubernetes_pod_node_name"]
-            regex         = env("ALLOY_NODE_NAME")
+            regex         = sys.env("ALLOY_NODE_NAME")
             action        = "keep"
         }
 
@@ -104,6 +104,19 @@ data:
             stage.drop {
                 expression = "^(  Rendering .*|.*ApiController#current_api_user.*|  (CACHE )?User Load .*)$"
             }
+
+            stage.truncate {
+                rule {
+                    limit  = "240KiB"
+                    suffix = "... [truncated by alloy]"
+                }
+            }
+        }
+
+        // A 1MiB Immich error entry caused Loki to reject its whole batch.
+        // Preserve the first 240KiB and mark the omitted tail explicitly.
+        stage.match {
+            selector = "{namespace=\"immich\", app=\"immich-server\", container=\"immich-server\"}"
 
             stage.truncate {
                 rule {

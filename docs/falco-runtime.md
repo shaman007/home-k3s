@@ -124,6 +124,7 @@ process name, source fd, socket direction, client/server IP and server port:
 | same | same | 17 | `127.0.0.1 -> 127.0.0.1:8081` | server |
 | same | same | 16 | `10.42.0.193 -> 140.82.121.4:443` | client |
 | `metallb-system/metallb-frr-k8s-*` | `quay.io/frrouting/frr:10.6.2`, 100, `frr-metrics` | 11 | `192.168.30.100 -> 192.168.30.100:9141` | client |
+| same | same | 10 | `192.168.30.100 -> 192.168.30.100:9141` | client |
 | same | same | 11 | `192.168.30.209 -> 192.168.30.209:9141` | client |
 | same | same | 10 | `192.168.30.209 -> 192.168.30.209:9141` | client |
 | same | same | 11 | `192.168.30.242 -> 192.168.30.242:9141` | client |
@@ -422,3 +423,8 @@ retain Started in Europe/Prague. Expiry and delivery behavior are unchanged.
 
 Sources: [Sidekick payload](https://github.com/falcosecurity/falcosidekick/blob/2.35.1/outputs/alertmanager.go),
 [Alertmanager defaulting](https://github.com/prometheus/alertmanager/blob/v0.35.1/api/v2/api.go).
+
+On 2026-12-02 at 04:29:10.696085083 UTC, oldfd 10 also recurred on
+192.168.30.100. Loki correlated PID 183847/container f787d0441311 from clone
+through `/usr/bin/vtysh` exec at age 214971 ns and exit at age 14404963 ns.
+That exact node pair now accepts oldfd 10; .242 still requires 11.

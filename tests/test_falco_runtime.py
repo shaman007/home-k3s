@@ -307,6 +307,8 @@ class FalcoRuntimeTest(unittest.TestCase):
             )
         )
 
+        cases.append(dict(frr, **{"evt.rawarg.oldfd": 10, "fd.cip": "192.168.30.100", "fd.sip": "192.168.30.100"}))
+
         def excluded(event):
             return any(
                 reviewed_macro_matches(macros, name, event)
@@ -343,8 +345,8 @@ class FalcoRuntimeTest(unittest.TestCase):
                 incomplete = event.copy()
                 incomplete.pop(field)
                 self.assertFalse(excluded(incomplete), field)
-        self.assertFalse(excluded(dict(cases[-1], **{"fd.cip": "192.168.30.100"})))
-        for address in ("192.168.30.100", "192.168.30.242"):
+        self.assertFalse(excluded(dict(cases[-1], **{"fd.cip": "192.168.30.209"})))
+        for address in ("192.168.30.242",):
             self.assertFalse(excluded(dict(cases[-1], **{"fd.cip": address, "fd.sip": address})))
         self.assertFalse(excluded(dict(cases[2], **{"fd.sip": "140.82.121.5"})))
         self.assertFalse(excluded(dict(cases[2], **{"proc.exepath": "/usr/bin/git"})))
