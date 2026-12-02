@@ -19,8 +19,6 @@ spec:
   - repoURL: https://github.com/shaman007/home-k3s.git
     targetRevision: main
     path: falco
-    directory:
-      include: '{network-policy-*.yaml,service-accounts.yaml,sidekick.yaml}'
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system

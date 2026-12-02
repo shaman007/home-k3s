@@ -106,23 +106,16 @@ made that a particular upstream patch fixes these events. The exception is an
 explicitly reviewed noise classification, not authentication or proof that every
 connection from these workloads is safe.
 
-The redirect condition excludes only `argocd_reviewed_preexec_redirect` and
-`metallb_reviewed_preexec_stdin`, using the common guard
+FRR uses `metallb_reviewed_preexec_stdin` with the common guard
 `reviewed_go_preexec_stdin_setup`: successful **dup3 to stdin (fd/result 0)**,
-IPv4 TCP, **empty executable path**, process age **greater than 0 and less than
-1,000,000 ns**. Missing metadata and an older process do not match. The duration
-bound constrains the observed pre-exec shape; it does not predict the executable
-that will run next. Parent name and container name are intentionally not trusted
-because their metadata was absent/transient in the original events.
+IPv4 TCP, an empty executable path, and process age greater than zero and less
+than 1 ms. The duration bounds the observed pre-exec shape.
 
 Every row also pins namespace, Pod prefix, image repository/tag, UID, short
 process name, socket direction, client/server IP and server port:
 
 | Workload | Image / UID / process | oldfd | Client -> server | Socket role |
 | --- | --- | --- | --- | --- |
-| `argocd/argocd-repo-server-*` | `quay.io/argoproj/argocd:v3.6.3`, 999, `argocd-repo-ser` | any | `10.42.1.220 -> 10.42.0.193:8081` | server |
-| same | same | any | `127.0.0.1 -> 127.0.0.1:8081` | server |
-| same | same | any | `10.42.0.193 -> 140.82.121.4:443` | client |
 | `metallb-system/metallb-frr-k8s-*` | `quay.io/frrouting/frr:10.6.2`, 100, `frr-metrics` | any | `192.168.30.100 -> 192.168.30.100:9141` | client |
 | same | same | any | `192.168.30.209 -> 192.168.30.209:9141` | client |
 | same | same | any | `192.168.30.242 -> 192.168.30.242:9141` | client |
@@ -133,18 +126,12 @@ after the Warning and exited normally about 17 ms later. Only the exact
 `192.168.30.209 -> 192.168.30.209:9141` pair was added for that verified shape;
 the common pre-exec and all other FRR constraints remain mandatory.
 
-GitHub's published Git service ranges included the single observed
-`140.82.121.4` address during review. The rule uses that exact IP, **not** a
-GitHub CIDR or all HTTPS. Only the three individually reviewed FRR node pairs are excluded; a
-new node, new Pod IP, changed image, new oldfd, different port/client/server,
-stdout/stderr, another process or any non-empty executable remains alertable.
-IP and image drift deliberately requires a new review instead of widening scope.
-The existing backup SSH exception is unchanged.
+Only the three reviewed FRR node pairs qualify. A different port, address,
+image, UID, stream or process stays alertable. The backup SSH and Longhorn
+exceptions remain separate.
 
-Falco normally emits the first matching rule for an event. An excluded Argo
-stdin event now falls through to `Argo repo-server safe process lifecycle`, and
-an excluded FRR event to `FRR metrics safe process lifecycle`. Both are Notice,
-Loki-only, without argv/env/buffer output. FRR diagnostics also keep clone/dup/
+Falco normally emits the first matching rule for an event. An excluded FRR event falls through to
+`FRR metrics safe process lifecycle` at Notice priority in Loki. FRR diagnostics also keep clone/dup/
 exec/exit context scoped to the FRR image/Pod/namespace and process names
 `frr-metrics` or `vtysh`; do not discard this context before checking real
 post-deployment events. Unexpected connections still hit the original Warning
@@ -439,3 +426,25 @@ pre-exec constraints identify these cases independently of the source fd.
 On 2026-12-02 at 14:15:47 UTC the third FRR node (.242) also used oldfd 10.
 Falco linked the same PID and container to vtysh exec 210 microseconds later.
 The three reviewed FRR socket pairs now match regardless of source descriptor.
+
+
+### Argo CD notification correlation through Hubble
+
+Falco emits the redirect as Warning and Sidekick sends its original event to
+Loki. The loopback relay in the Sidekick pod forwards Alertmanager requests and
+checks only successful pre-exec stdin duplication on a server-side IPv4 TCP/8081
+socket in the Argo repo-server image repository, UID 999 and repo-server pod.
+It queries Hubble Relay for the full TCP tuple within two seconds of the event.
+A matching forwarded observation to the destination endpoint must carry both
+the workload owner and service-account labels for the controller StatefulSet
+and repo-server Deployment, with the destination pod matching Falco. The image
+tag and allocated IP addresses are inputs to observation, not static allowlists.
+
+Missing, lost, conflicting or unavailable observations preserve the alert.
+The former static Argo rules are retired, so loopback, GitHub traffic and stdout
+redirects remain alertable. Historical events from before publication remain in
+Loki. The short window favors preserving alerts on quiet connections or when
+the Hubble ring buffer cannot retain the flow. Monitor Sidekick output errors
+and relay readiness. A relay process outage can affect Alertmanager delivery
+from that replica, so the two Sidekick replicas each have a ready loopback relay.
+This does not alter Sidekick's independent Loki output.

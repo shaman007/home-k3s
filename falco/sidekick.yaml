@@ -11,7 +11,7 @@ data:
       category: security
       owner: homelab
     alertmanager:
-      hostport: http://alertmanager.monitoring.svc.cluster.local:9093
+      hostport: http://127.0.0.1:2802
       endpoint: /api/v2/alerts
       expiresafter: 900
       minimumpriority: warning
@@ -71,6 +71,7 @@ spec:
         runAsUser: 1234
         runAsGroup: 1234
         runAsNonRoot: true
+        fsGroup: 1234
         seccompProfile:
           type: RuntimeDefault
       affinity:
@@ -82,7 +83,34 @@ spec:
               labelSelector:
                 matchLabels:
                   app: falcosidekick
+      initContainers:
+      - name: copy-hubble-client
+        image: quay.io/cilium/cilium:v1.20.5@sha256:aa72499f075ad729947ea91b026218aceba24f1a8e4534bf36b8368c7c561526
+        command: ["/bin/cp", "/usr/bin/hubble", "/hubble/hubble"]
+        securityContext: &restricted
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 64Mi}
+        volumeMounts:
+        - {name: hubble-client, mountPath: /hubble}
       containers:
+      - name: alert-enricher
+        image: harbor.andreybondarenko.com/dockerhub/library/python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+        command: ["python3", "-B", "/enricher/relay.py"]
+        securityContext: *restricted
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+        readinessProbe:
+          exec:
+            command: ["python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 2802), 1).close()"]
+        volumeMounts:
+        - {name: hubble-client, mountPath: /hubble, readOnly: true}
+        - {name: alert-enricher, mountPath: /enricher, readOnly: true}
       - name: falcosidekick
         image: harbor.andreybondarenko.com/dockerhub/falcosecurity/falcosidekick:2.35.1
         args:
@@ -118,6 +146,12 @@ spec:
             port: http
           initialDelaySeconds: 15
       volumes:
+      - name: hubble-client
+        emptyDir:
+          sizeLimit: 128Mi
+      - name: alert-enricher
+        configMap:
+          name: falco-alert-enricher
       - name: config
         configMap:
           name: falcosidekick

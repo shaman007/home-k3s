@@ -109,3 +109,10 @@ spec:
     ports:
     - port: 8080
       protocol: TCP
+  - to:
+    - podSelector:
+        matchLabels:
+          k8s-app: hubble-relay
+    ports:
+    - port: 4245
+      protocol: TCP

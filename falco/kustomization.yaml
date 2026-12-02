@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kube-system
+resources:
+- network-policy-runtime.yaml
+- service-accounts.yaml
+- sidekick.yaml
+configMapGenerator:
+- name: falco-alert-enricher
+  files:
+  - relay.py=enricher/relay.py

@@ -160,8 +160,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertEqual(
             (
                 'and container.id != "runtime" and not '
-                "(argocd_reviewed_preexec_redirect or "
-                "metallb_reviewed_preexec_stdin or longhorn_reviewed_preexec_stdin)"
+                "(metallb_reviewed_preexec_stdin or longhorn_reviewed_preexec_stdin)"
             ),
             " ".join(redirect["condition"].split()),
         )
@@ -234,7 +233,6 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertEqual(
             {
                 "reviewed_go_preexec_stdin_setup",
-                "argocd_reviewed_preexec_redirect",
                 "metallb_reviewed_preexec_stdin",
                 "longhorn_reviewed_preexec_stdin",
             },
@@ -249,17 +247,6 @@ class FalcoRuntimeTest(unittest.TestCase):
             "proc.exepath": "",
             "proc.duration": 90000,
         }
-        argo = dict(
-            common,
-            **{
-                "k8s.ns.name": "argocd",
-                "k8s.pod.name": "argocd-repo-server-fixture",
-                "container.image.repository": "quay.io/argoproj/argocd",
-                "container.image.tag": "v3.6.3",
-                "user.uid": 999,
-                "proc.name": "argocd-repo-ser",
-            },
-        )
         frr = dict(
             common,
             **{
@@ -274,27 +261,6 @@ class FalcoRuntimeTest(unittest.TestCase):
             },
         )
         cases = [
-            dict(
-                argo,
-                **{
-                    "fd.is_server": role,
-                    "fd.cip": client,
-                    "fd.sip": server,
-                    "fd.sport": port,
-                },
-            )
-            for role, client, server, port in [
-                (True, "10.42.1.220", "10.42.0.193", 8081),
-                (True, "127.0.0.1", "127.0.0.1", 8081),
-                (False, "10.42.0.193", "140.82.121.4", 443),
-            ]
-        ]
-        cases.append(dict(argo, **{
-            "evt.rawres": 1, "fd.num": 1,
-            "fd.is_server": False, "fd.cip": "10.42.1.220",
-            "fd.sip": "10.42.0.193", "fd.sport": 8081,
-        }))
-        cases += [
             dict(frr, **{"fd.cip": address, "fd.sip": address})
             for address in ("192.168.30.100", "192.168.30.209", "192.168.30.242")
         ]
@@ -302,7 +268,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         def excluded(event):
             return any(
                 reviewed_macro_matches(macros, name, event)
-                for name in ("argocd_reviewed_preexec_redirect", "metallb_reviewed_preexec_stdin")
+                for name in ("metallb_reviewed_preexec_stdin",)
             )
 
         for event in cases:
@@ -340,8 +306,6 @@ class FalcoRuntimeTest(unittest.TestCase):
                 incomplete.pop(field)
                 self.assertFalse(excluded(incomplete), field)
         self.assertFalse(excluded(dict(cases[-1], **{"fd.cip": "192.168.30.209"})))
-        self.assertFalse(excluded(dict(cases[2], **{"fd.sip": "140.82.121.5"})))
-        self.assertFalse(excluded(dict(cases[2], **{"proc.exepath": "/usr/bin/git"})))
 
     def test_frr_context_keeps_reviewed_events_in_loki_only(self):
         """Verify frr context keeps reviewed events in loki only."""
@@ -382,7 +346,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         }
         def excluded(candidate):
             return any(reviewed_macro_matches(macros, name, candidate) for name in (
-                "argocd_reviewed_preexec_redirect", "metallb_reviewed_preexec_stdin",
+                "metallb_reviewed_preexec_stdin",
                 "longhorn_reviewed_preexec_stdin"))
         self.assertTrue(excluded(event))
         for field, original in event.items():
