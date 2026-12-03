@@ -71,7 +71,7 @@ spec:
               memory: 480Mi
               cpu: "100m"
             limits:
-              memory: 1Gi
+              memory: 2Gi
               nvidia.com/gpu: 1
           volumeMounts:
             - name: plex-lib
