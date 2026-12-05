@@ -62,7 +62,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: ollama
-          image: harbor.andreybondarenko.com/dockerhub/ollama/ollama:0.40.19
+          image: harbor.andreybondarenko.com/dockerhub/ollama/ollama:0.40.21
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -150,7 +150,7 @@ spec:
               mountPath: /opt/automation
               readOnly: true
         - name: model-puller
-          image: harbor.andreybondarenko.com/dockerhub/ollama/ollama:0.40.19
+          image: harbor.andreybondarenko.com/dockerhub/ollama/ollama:0.40.21
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
