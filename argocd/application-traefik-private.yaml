@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://traefik.github.io/charts
     chart: traefik
-    targetRevision: 43.0.0
+    targetRevision: 43.1.0
     helm:
       skipCrds: true
       releaseName: traefik-private

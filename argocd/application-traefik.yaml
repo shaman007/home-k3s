@@ -10,7 +10,7 @@ spec:
   project: platform
   source:
     repoURL: https://traefik.github.io/charts
-    targetRevision: 43.0.0
+    targetRevision: 43.1.0
     chart: traefik
     helm:
       releaseName: traefik
