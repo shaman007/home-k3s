@@ -24,6 +24,18 @@ spec:
       (has(object.subjects) ? object.subjects : []) != (has(oldObject.subjects) ?
       oldObject.subjects : [])) ? object.roleRef.kind + '':'' + object.roleRef.name
       : '''''
+  - key: reviewed-traefik
+    valueExpression: >-
+      object.kind == 'RoleBinding' && object.metadata.namespace == 'traefik' &&
+      object.metadata.name in ['traefik', 'traefik-private'] &&
+      object.roleRef.apiGroup == 'rbac.authorization.k8s.io' &&
+      object.roleRef.kind == 'Role' && object.roleRef.name == object.metadata.name &&
+      has(object.subjects) && size(object.subjects) == 1 &&
+      object.subjects[0].kind == 'ServiceAccount' &&
+      object.subjects[0].name == object.metadata.name &&
+      object.subjects[0].namespace == 'traefik' &&
+      (!has(object.subjects[0].apiGroup) || object.subjects[0].apiGroup == '') &&
+      oldObject == null ? 'expected' : ''
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -55,6 +67,18 @@ spec:
   validations:
   - expression: 'true'
   auditAnnotations:
+  - key: reviewed-traefik-role-change
+    valueExpression: >-
+      object.kind == 'Role' && object.metadata.namespace == 'traefik' &&
+      object.metadata.name in ['traefik', 'traefik-private'] &&
+      (oldObject == null ||
+      (has(object.rules) ? object.rules : []) != (has(oldObject.rules) ? oldObject.rules : [])) &&
+      (oldObject != null || !has(object.rules) || size(object.rules) != 1 ||
+      object.rules[0].apiGroups != [''] || object.rules[0].resources != ['pods'] ||
+      object.rules[0].verbs != ['get'] ||
+      (has(object.rules[0].resourceNames) && size(object.rules[0].resourceNames) > 0) ||
+      (has(object.rules[0].nonResourceURLs) && size(object.rules[0].nonResourceURLs) > 0))
+      ? 'rules-changed-or-unreviewed' : ''
   - key: dangerous
     valueExpression: '(oldObject == null || (has(object.rules) ? object.rules : [])
       != (has(oldObject.rules) ? oldObject.rules : [])) && has(object.rules) && object.rules.exists(r,

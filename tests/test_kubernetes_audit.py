@@ -431,6 +431,46 @@ class AlloyPipelineTests(unittest.TestCase):
                                         )
                                     events.append(changed)
                                     boundary_ids.add(changed["auditID"])
+                        # Exact creation exception requires the server-computed subject marker.
+                        for name in ["traefik", "traefik-private"]:
+                            base = event(
+                                "reviewed-binding-" + name, resource="rolebindings",
+                                namespace="traefik", name=name, verb="create", code=201,
+                                annotations={"homelab-audit-bindings/grant": "Role:" + name,
+                                             "homelab-audit-bindings/reviewed-traefik": "expected"},
+                            )
+                            base["user"]["username"] = "system:serviceaccount:argocd:argocd-application-controller"
+                            events.append(base)
+                            for suffix in ["actor", "impersonated", "namespace", "name", "resource",
+                                           "role", "marker", "denied", "conflict", "update", "patch",
+                                           "dry-run", "dangerous", "subresource"]:
+                                changed = json.loads(json.dumps(base))
+                                changed["auditID"] += "-" + suffix
+                                if suffix == "actor":
+                                    changed["user"]["username"] = "admin"
+                                elif suffix == "impersonated":
+                                    changed["impersonatedUser"] = {"username": "admin"}
+                                elif suffix in ["namespace", "name", "resource", "subresource"]:
+                                    changed["objectRef"][suffix] = "other"
+                                elif suffix == "role":
+                                    changed["annotations"]["homelab-audit-bindings/grant"] = "ClusterRole:admin"
+                                elif suffix == "marker":
+                                    del changed["annotations"]["homelab-audit-bindings/reviewed-traefik"]
+                                elif suffix in ["denied", "conflict"]:
+                                    changed["responseStatus"]["code"] = 403 if suffix == "denied" else 409
+                                elif suffix in ["update", "patch"]:
+                                    changed["verb"] = suffix
+                                elif suffix == "dry-run":
+                                    changed["requestURI"] += "&dryRun=All"
+                                else:
+                                    changed["annotations"]["homelab-audit-roles/dangerous"] = "wildcard-or-escalation"
+                                events.append(changed)
+                                boundary_ids.add(changed["auditID"])
+                            changed = event("reviewed-role-change-" + name, resource="roles",
+                                            namespace="traefik", name=name, verb="patch",
+                                            annotations={"homelab-audit-roles/reviewed-traefik-role-change": "rules-changed-or-unreviewed"})
+                            events.append(changed)
+                            boundary_ids.add(changed["auditID"])
                         # Admission marks reviewed security shapes; Alloy still checks
                         # actor/status/scope.
                         profiles = json.loads(

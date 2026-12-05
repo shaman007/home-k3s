@@ -67,6 +67,29 @@ Corrupt positions are skipped instead of replaying the full audit history; the
 stale telemetry alert then exposes the loss of collection. After downtime,
 records still in the active file can be resumed; rotated-away backlog may be lost.
 
+## Reviewed Traefik binding creation
+
+Only successful (`201`, not dry-run) `create` requests by
+`system:serviceaccount:argocd:argocd-application-controller`, without
+impersonation, for `traefik/traefik` and `traefik/traefik-private` RoleBindings
+are excluded from `dangerous_rbac`. Admission must also attest that the new
+binding references the same-named namespaced Role and has exactly one subject:
+the same-named ServiceAccount in `traefik`, with an empty API group.
+The marker is computed by the API server from the admission object; object
+annotations supplied by a caller do not establish this fact.
+
+Updates/patches, other actors, subjects, references, namespaces, failed requests,
+and missing admission markers remain visible. There is no general Argo CD
+exception. The collector cannot resolve referenced roles from Metadata audit
+records: independently, the roles policy detects every rule change to these
+two Roles and any creation other than exactly one core `pods/get` rule.
+This includes non-wildcard grants such as Secret reads or Pod exec. A metadata
+only reconciliation does not count as a rule change. Other Roles retain the
+existing wildcard/escalation detection. These policies observe and never grant
+or deny permissions. Deploy the admission policy and collector configuration
+together; until the new marker exists the collector fails closed and continues
+alerting on binding creation.
+
 ## Detection coverage
 
 | Alert | Detection | Scope |

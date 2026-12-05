@@ -31,6 +31,8 @@ data:
           verb = "verb",
           code = "responseStatus.code",
           grant = "annotations.\"homelab-audit-bindings/grant\"",
+          reviewed_traefik_binding = "annotations.\"homelab-audit-bindings/reviewed-traefik\"",
+          reviewed_traefik_role_change = "annotations.\"homelab-audit-roles/reviewed-traefik-role-change\"",
           dangerous = "annotations.\"homelab-audit-roles/dangerous\"",
           reviewed_privileged = "annotations.\"homelab-audit-reviewed-privileged/expected\"",
           privileged = "annotations.\"homelab-audit-pods/privileged\"",
@@ -175,6 +177,12 @@ data:
         source = "expected_rbac_conflict"
         template = `{{ if and (not .impersonated) (eq .actor "system:serviceaccount:gpu-operator:gpu-operator") (eq .target_namespace "gpu-operator") (eq .verb "create") (eq (int .code) 409) (not .dangerous) (or (and (eq .resource "clusterrolebindings") (or (and (eq .target_name "nvidia-device-plugin") (eq .grant "ClusterRole:nvidia-device-plugin")) (and (eq .target_name "nvidia-device-plugin-mps-control-daemon") (eq .grant "ClusterRole:nvidia-device-plugin-mps-control-daemon")) (and (eq .target_name "nvidia-gpu-feature-discovery") (eq .grant "ClusterRole:nvidia-gpu-feature-discovery")) (and (eq .target_name "nvidia-mig-manager") (eq .grant "ClusterRole:nvidia-mig-manager")) (and (eq .target_name "nvidia-operator-validator") (eq .grant "ClusterRole:nvidia-operator-validator")))) (and (eq .resource "rolebindings") (or (and (eq .target_name "nvidia-device-plugin") (eq .grant "Role:nvidia-device-plugin")) (and (eq .target_name "nvidia-device-plugin-mps-control-daemon") (eq .grant "Role:nvidia-device-plugin-mps-control-daemon")) (and (eq .target_name "nvidia-gpu-feature-discovery") (eq .grant "Role:nvidia-gpu-feature-discovery")) (and (eq .target_name "nvidia-mig-manager") (eq .grant "Role:nvidia-mig-manager")) (and (eq .target_name "nvidia-operator-validator") (eq .grant "Role:nvidia-operator-validator")) (and (eq .target_name "nvidia-dcgm-exporter") (eq .grant "Role:nvidia-dcgm-exporter"))))) }}yes{{ end }}`
       }
+      // Only new exact bindings by Argo CD; admission checks the sole subject.
+      // Updates, impersonation, dry-runs and failures remain visible.
+      stage.template {
+        source = "expected_traefik_binding"
+        template = `{{ if and (not .impersonated) (not .subresource) (eq .actor "system:serviceaccount:argocd:argocd-application-controller") (eq .resource "rolebindings") (eq .target_namespace "traefik") (eq .verb "create") (eq (int .code) 201) (eq .outcome "allowed") (not .dangerous) (not .reviewed_traefik_role_change) (eq .reviewed_traefik_binding "expected") (or (and (eq .target_name "traefik") (eq .grant "Role:traefik")) (and (eq .target_name "traefik-private") (eq .grant "Role:traefik-private"))) }}yes{{ end }}`
+      }
       // BEGIN generated reviewed privileged Pods
       // Source: tools/monitoring/audit_privileged_workloads.json.
       stage.template {
@@ -184,7 +192,7 @@ data:
       // END generated reviewed privileged Pods
       stage.template {
         source = "detection"
-        template = `{{ if and (eq .resource "secrets") (or (eq .verb "get") (eq .verb "list") (eq .verb "watch")) (ne .expected_secret_reader "yes") }}secret_read{{ else if and (or .grant .dangerous) (ne .expected_rbac_conflict "yes") }}dangerous_rbac{{ else if and (eq .resource "pods") (or (eq .subresource "exec") (eq .subresource "attach") (eq .subresource "portforward")) (or (eq .target_namespace "openbao") (eq .target_namespace "keycloak") (eq .target_namespace "argocd") (eq .target_namespace "harbor") (eq .target_namespace "bitwarden") (eq .target_namespace "mail") (eq .target_namespace "monitoring") (regexMatch "(^|[-])(postgres|postgresql|mysql|mariadb|redis|valkey)([-]|$)" (default "" .target_name))) }}sensitive_exec{{ else if and (eq .resource "pods") (ne .expected_privileged_pod "yes") (or (eq .privileged "privileged") (contains "privileged" (default "" .psa))) }}privileged_pod{{ end }}`
+        template = `{{ if and (eq .resource "secrets") (or (eq .verb "get") (eq .verb "list") (eq .verb "watch")) (ne .expected_secret_reader "yes") }}secret_read{{ else if and (or .grant .dangerous .reviewed_traefik_role_change) (ne .expected_rbac_conflict "yes") (ne .expected_traefik_binding "yes") }}dangerous_rbac{{ else if and (eq .resource "pods") (or (eq .subresource "exec") (eq .subresource "attach") (eq .subresource "portforward")) (or (eq .target_namespace "openbao") (eq .target_namespace "keycloak") (eq .target_namespace "argocd") (eq .target_namespace "harbor") (eq .target_namespace "bitwarden") (eq .target_namespace "mail") (eq .target_namespace "monitoring") (regexMatch "(^|[-])(postgres|postgresql|mysql|mariadb|redis|valkey)([-]|$)" (default "" .target_name))) }}sensitive_exec{{ else if and (eq .resource "pods") (ne .expected_privileged_pod "yes") (or (eq .privileged "privileged") (contains "privileged" (default "" .psa))) }}privileged_pod{{ end }}`
       }
       // Drop non-detections. Selected records are reconstructed from an allowlist.
       stage.drop {
