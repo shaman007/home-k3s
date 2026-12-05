@@ -136,7 +136,7 @@ mastodon:
     baseUrl: null
     image:
       repository: harbor.andreybondarenko.com/github/mastodon/mastodon-streaming
-      tag: v4.7.7
+      tag: v5.0.0
     resources:
       limits:
         memory: 110Mi
