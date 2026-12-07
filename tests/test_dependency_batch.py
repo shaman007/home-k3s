@@ -176,7 +176,7 @@ class DependencyBatchTests(unittest.TestCase):
     def test_karakeep_preserves_reviewed_version_privilege_contracts(self):
         """New worker runners retain upstream hardening; unreviewed images fail closed."""
         original_read = BATCH.read
-        for version in ("0.34.1", "0.35.0", "0.36.0"):
+        for version in ("0.34.1", "0.35.0", "0.36.0", "0.37.0"):
 
             def read_version(path, reviewed_version=version):
                 """Substitute only the image under review in the real deployment."""
@@ -189,12 +189,12 @@ class DependencyBatchTests(unittest.TestCase):
                 return value
 
             with self.subTest(version=version), patch.object(BATCH, "read", read_version):
-                if version == "0.36.0":
+                if version == "0.37.0":
                     with self.assertRaisesRegex(ValueError, "Reinspect"):
                         BATCH.karakeep()
                     continue
                 runner = BATCH.karakeep()["karakeep/config-map-worker-startup.yaml"]["data"]["run"]
-                wrapper = "/etc/s6-overlay/scripts/drop-privileges " if version == "0.35.0" else ""
+                wrapper = "/etc/s6-overlay/scripts/drop-privileges " if version in ("0.35.0", "0.36.0") else ""
                 self.assertIn(
                     f"exec {wrapper}node /worker-startup/karakeep_worker_gate.cjs", runner
                 )
