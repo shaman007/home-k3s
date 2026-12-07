@@ -24,7 +24,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: ui
-          image: harbor.andreybondarenko.com/library/canitiser:2026-11-30-022910
+          image: harbor.andreybondarenko.com/library/canitiser:2026-12-07-022908
           imagePullPolicy: IfNotPresent
           command: ["python", "/app/ca-report-server.py"]
           securityContext:
