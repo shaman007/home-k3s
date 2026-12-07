@@ -194,7 +194,10 @@ class DependencyBatchTests(unittest.TestCase):
                         BATCH.karakeep()
                     continue
                 runner = BATCH.karakeep()["karakeep/config-map-worker-startup.yaml"]["data"]["run"]
-                wrapper = "/etc/s6-overlay/scripts/drop-privileges " if version in ("0.35.0", "0.36.0") else ""
+                wrapper = (
+                    "/etc/s6-overlay/scripts/drop-privileges "
+                    if version in ("0.35.0", "0.36.0") else ""
+                )
                 self.assertIn(
                     f"exec {wrapper}node /worker-startup/karakeep_worker_gate.cjs", runner
                 )
