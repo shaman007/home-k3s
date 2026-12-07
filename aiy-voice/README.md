@@ -40,9 +40,9 @@ catalog and Pi modules must remain on compatible versions.
 
 ## Deployment and recovery
 
-- GitOps image pin: `harbor.andreybondarenko.com/library/aiy-voice:src-1a721740cb4c2558@sha256:be57ca6cc57f9d4b320635cc14656cffb384bc073331787466eeb949898828a1`.
+- GitOps image pin: `harbor.andreybondarenko.com/library/aiy-voice:src-0e79defb448c2db0@sha256:fa6a47b23c947d31f1a69a0d12fb325d6e8a5d11673e920202681ff27bc0319d`.
 - Source archive SHA256: `1a721740cb4c25585abad35a4ef913c96097ee2ee71e50d8eecc69be439d30ad`.
-- Builder Job `image-builder/aiy-voice-build-1a721740cb4c2558` completed;
+- Builder Job `image-builder/aiy-voice-build-0e79defb448c2db0` completed;
   Cosign sign and verification succeeded in the managed builder.
 - `prepare_build.py` renders a deterministic source ConfigMap and one-off Job
   using the established privileged Podman/Cosign builder. It does not contact

@@ -36,7 +36,7 @@ spec:
         fsGroup: 10001
       containers:
       - name: voice
-        image: harbor.andreybondarenko.com/library/aiy-voice:src-1a721740cb4c2558@sha256:be57ca6cc57f9d4b320635cc14656cffb384bc073331787466eeb949898828a1
+        image: harbor.andreybondarenko.com/library/aiy-voice:src-0e79defb448c2db0@sha256:fa6a47b23c947d31f1a69a0d12fb325d6e8a5d11673e920202681ff27bc0319d
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
