@@ -1,6 +1,7 @@
 """AIY button-held PCM streaming client; idle microphone samples are discarded."""
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -384,6 +385,35 @@ async def connection(http, resources, audio):
                 await process.wait()
 
 
+async def fresh_reminder(http, text, previous):
+    """Request fresh PCM; never replay the persisted legacy recording."""
+    url = voice_url(os.environ["AIY_BACKEND_URL"])
+    url = url.replace("wss://", "https://", 1).replace("ws://", "http://", 1)
+    url = url.rsplit("/", 1)[0] + "/reminder-speech"
+    try:
+        async with http.post(
+            url, json={"text": text, "previous": previous},
+            headers={"Authorization": "Bearer " + os.environ["AIY_BEARER_TOKEN"]},
+            timeout=aiohttp.ClientTimeout(total=50),
+        ) as response:
+            response.raise_for_status()
+            try:
+                raw = await response.content.readexactly(1000001)
+            except asyncio.IncompleteReadError as exc:
+                raw = exc.partial
+            if len(raw) > 1000000:
+                raise ValueError("Reminder response too large")
+            data = json.loads(raw)
+            pcm = base64.b64decode(data["audio"], validate=True)
+            wording = data["text"]
+            if (not pcm or len(pcm) > 720000 or len(pcm) % 2
+                    or not isinstance(wording, str) or not 1 <= len(wording) <= 240):
+                raise ValueError("Invalid reminder speech")
+            return pcm, wording
+    except (aiohttp.ClientError, KeyError, TypeError) as exc:
+        raise ConnectionError("Reminder speech unavailable") from exc
+
+
 async def main():
     """Reconnect after network loss; the service also starts automatically at boot."""
     logging.basicConfig(level=logging.INFO)
@@ -403,6 +433,11 @@ async def main():
     lighting = asyncio.create_task(indicator.run())
     try:
         async with aiohttp.ClientSession(trust_env=False) as http:
+            async def render_reminder(text, previous):
+                """Use the authenticated HTTP session for each due reminder."""
+                return await fresh_reminder(http, text, previous)
+
+            resources.reminder_playback.render = render_reminder
             while True:
                 if scheduler.done():
                     scheduler.result()

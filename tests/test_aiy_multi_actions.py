@@ -86,11 +86,11 @@ class ReminderEditsTests(unittest.TestCase):
         self.assertEqual(self.store.row("fish")["audio"], b"\x01\x00")
         self.assertEqual(self.store.describe("cats", now)["repeat_minutes"], 60)
 
-    def test_invalid_edits_are_atomic_and_need_new_speech_for_new_text(self):
+    def test_invalid_edits_are_atomic(self):
         """Invalid partial edits cannot corrupt an existing schedule or audio cache."""
         before = self.store.row("fish")
         for changes in ({}, {"enabled": False}, {"weekdays": []},
-                        {"end_time": "09:00"}, {"text": "Changed without speech"}):
+                        {"end_time": "09:00"}):
             with self.assertRaises(ValueError):
                 self.store.update("fish", changes, stamp=at("2026-11-16T12:00"))
             self.assertEqual(self.store.row("fish"), before)
@@ -154,7 +154,7 @@ class MultiActionBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(results), 3)
         self.assertIn("error", json.loads(results[1]["output"]))
 
-    async def test_text_edit_regenerates_speech_before_device_dispatch(self):
+    async def test_text_edit_does_not_prerender_speech(self):
         """The spoken reminder cache changes together with its visible text."""
         socket = AsyncMock()
         speech = AsyncMock(return_value="AQA=")
@@ -165,8 +165,8 @@ class MultiActionBridgeTests(unittest.IsolatedAsyncioTestCase):
         result = await tool.call("update_daily_reminder", {
             "reminder_id": "fish", "changes": {"text": "Проверь аквариум"}})
         self.assertTrue(result["ok"])
-        speech.assert_awaited_once_with("Проверь аквариум")
-        self.assertEqual(socket.send_json.await_args.args[0]["audio"], "AQA=")
+        speech.assert_not_awaited()
+        self.assertNotIn("audio", socket.send_json.await_args.args[0])
 
     async def test_exhausted_budget_returns_errors_and_new_turn_resets_it(self):
         """A pathological tool loop is bounded without silently losing call results."""

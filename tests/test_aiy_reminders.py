@@ -316,8 +316,8 @@ class RemindersTests(unittest.TestCase):
 class PlaybackTests(unittest.IsolatedAsyncioTestCase):
     """Verify alarms wait for conversations and can be interrupted."""
 
-    async def test_reminders_wait_for_conversation_and_play_offline(self):
-        """Verify reminders wait for conversation and play offline."""
+    async def test_reminders_wait_for_conversation_and_render_fresh(self):
+        """Verify fresh rendering waits for conversation and ignores legacy audio."""
         resources = LocalResources(":memory:", Mock(), AsyncMock())
         resources.reminders.now = lambda _stamp=None: datetime(2026, 11, 16, 10, tzinfo=ZONE)
         resources.reminders.create(
@@ -326,6 +326,8 @@ class PlaybackTests(unittest.IsolatedAsyncioTestCase):
             b"\x00\x00",
             first_date="2026-11-16",
         )
+        resources.reminder_playback.render = AsyncMock(
+            return_value=(b"fresh!", "Проверь задачу, конечно"))
         resources.engaged = True
         task = asyncio.create_task(resources.scheduler())
         try:
@@ -333,7 +335,8 @@ class PlaybackTests(unittest.IsolatedAsyncioTestCase):
             resources.play_alarm.assert_not_awaited()
             resources.engaged = False
             await asyncio.sleep(0.3)
-            resources.play_alarm.assert_awaited_once_with(b"\0\0")
+            resources.play_alarm.assert_awaited_once_with(b"fresh!")
+            resources.reminder_playback.render.assert_awaited_once_with("Проверь задачу", "")
             self.assertEqual(resources.reminders.due(), [])
         finally:
             task.cancel()
@@ -375,7 +378,7 @@ class PlaybackTests(unittest.IsolatedAsyncioTestCase):
 class SpeechTests(unittest.IsolatedAsyncioTestCase):
     """Verify literal reminder audio and provider usage are retained."""
 
-    async def run_speech(self, transcript):
+    async def run_speech(self, transcript, vary=False):
         """Feed deterministic Realtime events to the speech renderer."""
         pcm = b"\0\0" * 100
         events = [
@@ -407,7 +410,8 @@ class SpeechTests(unittest.IsolatedAsyncioTestCase):
         http.ws_connect.return_value = Socket()
         ledger = Mock()
         try:
-            return await synthesize(http, "fake", "Проверь задачу", ledger)
+            return await synthesize(
+                http, "fake", "Проверь задачу", ledger, variation={} if vary else None)
         finally:
             ledger.record.assert_called_once()
 
@@ -419,3 +423,10 @@ class SpeechTests(unittest.IsolatedAsyncioTestCase):
         """Verify changed spoken text is not installed."""
         with self.assertRaisesRegex(ValueError, "did not match"):
             await self.run_speech("Конечно, проверь задачу")
+
+    async def test_variation_preserves_core_task(self):
+        """Allow a new wrapper while rejecting a changed or missing task."""
+        result = await self.run_speech("Проверь задачу. Ну разумеется.", vary=True)
+        self.assertIn("Проверь задачу", result["text"])
+        with self.assertRaisesRegex(ValueError, "Invalid varied"):
+            await self.run_speech("Совсем другая задача", vary=True)

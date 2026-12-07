@@ -264,14 +264,6 @@ class DeviceTools:
             return {"error": "Unsupported device operation"}
         command_id = uuid.uuid4().hex
         event = dict(arguments, type="device_command", id=command_id, action=ACTIONS[name])
-        if name == "create_daily_reminder":
-            if self.speech is None:
-                return {"error": "Reminder speech is unavailable"}
-            event["audio"] = await self.speech(arguments.get("text"))
-        elif name == "update_daily_reminder" and "text" in arguments.get("changes", {}):
-            if self.speech is None:
-                return {"error": "Reminder speech is unavailable"}
-            event["audio"] = await self.speech(arguments["changes"]["text"])
         future = asyncio.get_running_loop().create_future()
         self.pending[command_id] = future
         try:

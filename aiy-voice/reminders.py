@@ -121,7 +121,7 @@ def _validate_content(spec, audio):
         or set(normalized(spec.confirmation_phrase).split()) & {"не", "нет", "вчера", "завтра"}
     ):
         raise ValueError("Confirmation must be an affirmative statement")
-    if not isinstance(audio, bytes) or not audio or len(audio) > MAX_AUDIO or len(audio) % 2:
+    if not isinstance(audio, bytes) or len(audio) > MAX_AUDIO or len(audio) % 2:
         raise ValueError("Invalid cached reminder audio")
 
 
@@ -311,8 +311,6 @@ class Reminders:
         spec = ReminderSpec(*(values[k] for k in
                               ("text", "start_time", "end_time", "repeat_minutes",
                                "confirmation_phrase", "weekdays", "jitter_minutes")))
-        if values["text"] != row["text"] and audio is None:
-            raise ValueError("Updated reminder text requires updated speech")
         audio = row["audio"] if audio is None else audio
         _validate_content(spec, audio)
         start, end, mask = _recurrence(spec)

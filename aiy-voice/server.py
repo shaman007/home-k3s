@@ -501,6 +501,25 @@ async def bridge(request):
         return device
 
 
+async def reminder_speech(request):
+    """Render one fresh bounded reminder using the existing device authentication."""
+    async with request.app["reminder_busy"]:
+        try:
+            data = await request.json()
+            if not isinstance(data, dict):
+                raise ValueError("Invalid request")
+            previous = data.get("previous", "")
+            if not isinstance(previous, str) or len(previous) > 240:
+                raise ValueError("Invalid previous wording")
+            result = await synthesize_reminder(
+                request.app["http"], os.environ["OPENAI_API_KEY"],
+                data.get("text"), request.app["ledger"], variation={"previous": previous},
+            )
+            return web.json_response(result)
+        except (ValueError, TypeError, TimeoutError, ClientError, OSError):
+            return web.json_response({"error": "Reminder speech unavailable"}, status=503)
+
+
 @web.middleware
 async def authenticate(request, handler):
     """Health probes are public; every audio/accounting route requires device auth."""
@@ -527,6 +546,7 @@ def create_app(path=None):
     session_config()  # Fail startup before serving if the required prompt secret is invalid.
     app = web.Application(middlewares=[authenticate], client_max_size=16384)
     app["busy"] = asyncio.Lock()
+    app["reminder_busy"] = asyncio.Lock()
     app["ledger"] = Ledger(path or os.environ.get("AIY_USAGE_DB", "/state/usage.sqlite3"))
     app["memory"] = ConversationMemory(app["ledger"].db)
     app.cleanup_ctx.append(resources)
@@ -547,6 +567,7 @@ def create_app(path=None):
     app.router.add_get("/readyz", health)
     app.router.add_get("/v1/voice", bridge)
     app.router.add_get("/v1/usage", usage)
+    app.router.add_post("/v1/reminder-speech", reminder_speech)
     return app
 
 

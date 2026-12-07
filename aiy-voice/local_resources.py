@@ -2,13 +2,14 @@
 
 import asyncio
 import base64
+import logging
 import math
 import re
 import sqlite3
 import struct
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from pathlib import Path
 
 from reminders import Reminders, ReminderSpec
@@ -104,6 +105,15 @@ class IndicatorState:
     effect: asyncio.Task | None = None
 
 
+@dataclass
+class ReminderPlayback:
+    """Keep ephemeral rendering state separate from persisted task state."""
+
+    alarm: Callable
+    render: Callable | None = None
+    previous: dict = dataclass_field(default_factory=dict)
+
+
 class LocalResources:
     """Allowlisted appliance operations and a scheduler independent of the network."""
 
@@ -116,7 +126,7 @@ class LocalResources:
         )
         self.timers.db.commit()
         self.light = IndicatorState(set_led)
-        self.play_alarm = play_alarm
+        self.reminder_playback = ReminderPlayback(play_alarm)
         self.ringing = None
         self.engaged = False
 
@@ -268,8 +278,14 @@ class LocalResources:
         if event["action"] == "update_reminder_interval":
             return self.reminders.update_interval(
                 event.get("reminder_id"), event.get("repeat_minutes"))
-        audio = (base64.b64decode(event["audio"], validate=True) if "audio" in event else None)
+        audio = (base64.b64decode(event["audio"], validate=True)
+                 if "audio" in event else b"" if "text" in event.get("changes", {}) else None)
         return self.reminders.update(event.get("reminder_id"), event.get("changes"), audio)
+
+    @property
+    def play_alarm(self):
+        """Expose the shared alarm sink used by timers and reminders."""
+        return self.reminder_playback.alarm
 
     async def scheduler(self):
         """Continuously check for due timers and reminders to trigger alarms and effects."""
@@ -291,7 +307,24 @@ class LocalResources:
                 if reminder["id"] not in {item["id"] for item in self.reminders.due()}:
                     continue
                 self.start_effect(COLORS["yellow"], 6)
-                await self.play_alarm(reminder["audio"])
+                try:
+                    if self.reminder_playback.render is None:
+                        raise ConnectionError("Reminder renderer unavailable")
+                    pcm, wording = await self.reminder_playback.render(
+                        self.reminders.row(reminder["id"])["text"],
+                        self.reminder_playback.previous.get(reminder["id"], ""),
+                    )
+                except (TimeoutError, ConnectionError, OSError, ValueError):
+                    logging.getLogger("aiy-client").warning("reminder_speech_unavailable")
+                    pcm, wording = alarm_pcm(), ""
+                # Completion or a button press may arrive during synthesis.
+                if self.engaged or reminder["id"] not in {
+                    item["id"] for item in self.reminders.due()
+                }:
+                    continue
+                await self.play_alarm(pcm)
+                if wording:
+                    self.reminder_playback.previous[reminder["id"]] = wording
                 self.reminders.delivered(reminder)
             await asyncio.sleep(0.25)
 

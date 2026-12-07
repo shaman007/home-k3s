@@ -456,3 +456,26 @@ changing user notes. New commands still need a physical voice acceptance test.
 The Python base stays at the deployed 3.12.16: the earlier unactivated 3.15 base
 cannot build pinned aiohttp without gcc.
 Home Assistant's Shopping list is independent and is preserved.
+
+## Fresh reminder wording
+
+The Pi requests `POST /v1/reminder-speech` with its existing device bearer token
+for each due occurrence. The backend generates a short new utterance using the
+OpenBao `reminder_speech` instructions and records provider usage. The request
+contains the original task text and the previous spoken wording; the transcript
+must retain the complete normalized task text and stay within 240 characters.
+Audio is bounded to 15 seconds. Previous wording is held only in Pi memory.
+
+Existing reminder IDs, schedules, confirmations and completion history stay in
+SQLite unchanged. Legacy audio blobs are retained for rollback but never played
+by the new scheduler; creating or editing a task no longer pre-renders audio.
+When rendering fails or the network is unavailable, the Pi sounds a local alarm
+and marks that occurrence delivered. It does not replay a cached utterance.
+A confirmation or button press during rendering suppresses stale playback.
+
+Deploy the backend before installing the matching Pi client, local_resources.py
+and reminders.py with the existing dotfiles `hosts/aiy/install-voice-client.sh`.
+Before deployment, ensure every OpenBao bundle variant has `reminder_speech`
+instructions supporting both literal string input and JSON `mode="vary"` input.
+No database migration or reminder recreation is required. Rollback restores the
+previous backend/client files; the existing legacy audio remains available.

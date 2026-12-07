@@ -14,7 +14,7 @@ def words(value):
     return re.sub(r"[^\w]", "", value.casefold().replace("ё", "е"))
 
 
-async def synthesize(http, key, text, ledger):
+async def synthesize(http, key, text, ledger, *, variation=None):
     """Generate and return base64-encoded PCM audio for the given text via OpenAI Realtime API."""
     if not isinstance(text, str) or not 1 <= len(text.strip()) <= 120:
         raise ValueError("Reminder text must be 1–120 characters")
@@ -61,7 +61,12 @@ async def synthesize(http, key, text, ledger):
                             "item": {
                                 "type": "message",
                                 "role": "user",
-                                "content": [{"type": "input_text", "text": text}],
+                                "content": [{"type": "input_text", "text": (
+                                    json.dumps({"mode": "vary", "text": text,
+                                                "previous": variation.get("previous", "")},
+                                               ensure_ascii=False)
+                                    if variation is not None else text
+                                )}],
                             },
                         }
                     )
@@ -82,7 +87,13 @@ async def synthesize(http, key, text, ledger):
                         or len(audio) > MAX_AUDIO
                     ):
                         raise ValueError("Reminder speech exceeds 15 seconds or did not complete")
-                    if words(transcript) != words(text):
+                    if variation is not None and (not transcript.strip() or len(transcript) > 240
+                                 or words(text) not in words(transcript)):
+                        raise ValueError("Invalid varied reminder transcript")
+                    if variation is None and words(transcript) != words(text):
                         raise ValueError("Generated reminder did not match requested text")
-                    return base64.b64encode(audio).decode("ascii")
+                    encoded = base64.b64encode(audio).decode("ascii")
+                    if variation is not None:
+                        return {"audio": encoded, "text": transcript}
+                    return encoded
     raise ValueError("Reminder speech connection ended prematurely")

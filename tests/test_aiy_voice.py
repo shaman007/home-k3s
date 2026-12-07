@@ -333,3 +333,31 @@ class BridgeIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReminderSpeechIntegrationTests(unittest.IsolatedAsyncioTestCase):
+    """Fresh rendering is authenticated and never edits appliance task state."""
+
+    async def test_authenticated_fresh_render_and_sanitized_failure(self):
+        """Check auth, prior wording, fresh calls and bounded error reporting."""
+        async def provider(_request):
+            return web.Response()
+
+        async with gateway(server, provider) as (_app, device):
+            response = await device.post('/v1/reminder-speech', json={'text': 'Test'})
+            self.assertEqual(response.status, 401)
+            headers = {'Authorization': 'Bearer ' + 'x' * 48}
+            renderer = AsyncMock(return_value={'audio': 'AAA=', 'text': 'Test, again'})
+            with patch.object(server, 'synthesize_reminder', renderer):
+                for _ in range(2):
+                    response = await device.post('/v1/reminder-speech', headers=headers,
+                                                 json={'text': 'Test', 'previous': 'Test, please'})
+                    self.assertEqual(response.status, 200)
+                self.assertEqual(renderer.await_count, 2)
+                self.assertEqual(renderer.await_args.kwargs['variation'],
+                                 {'previous': 'Test, please'})
+                renderer.side_effect = ValueError('private-provider-error')
+                response = await device.post('/v1/reminder-speech', headers=headers,
+                                             json={'text': 'Test'})
+                self.assertEqual(response.status, 503)
+                self.assertNotIn('private-provider-error', await response.text())
