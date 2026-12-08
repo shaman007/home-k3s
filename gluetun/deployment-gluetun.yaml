@@ -86,9 +86,9 @@ spec:
           emptyDir:
             sizeLimit: 64Mi
         - name: wireguard
-          persistentVolumeClaim:
-            claimName: gluetun-wireguard
-            readOnly: true
+          secret:
+            secretName: gluetun-wireguard
+            defaultMode: 0400
         - name: tun
           hostPath:
             path: /dev/net/tun

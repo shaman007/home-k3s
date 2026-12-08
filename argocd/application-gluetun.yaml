@@ -14,7 +14,7 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: gluetun
-  # Initial sync is manual: populate the retained PVC before starting the VPN.
+  # Initial sync remains manual until the deployment is authorized.
   syncPolicy:
     syncOptions:
       - RespectIgnoreDifferences=true

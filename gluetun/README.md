@@ -1,10 +1,15 @@
 # Proton VPN HTTP proxy
 
-Prepared configuration, not yet deployed or verified against the cluster.
-Gluetun v3.41.3 reads `/gluetun/wireguard/wg0.conf` from a retained Longhorn PVC.
-The user explicitly approved this temporary secret-storage exception; do not
-commit the downloaded configuration. Migrate to OpenBao/ExternalSecret later.
-The PVC and its backups contain the private key; restrict their access accordingly.
+WireGuard configuration is stored in OpenBao `kv/gluetun`, field `wg0_conf`.
+External Secrets projects it into Secret `gluetun-wireguard` as `wg0.conf`, mounted
+read-only at `/gluetun/wireguard`. No PVC or configuration-loader Pod is needed.
+The original downloaded configuration remains outside Git.
+
+OpenBao ACL `gluetun` grants read only to `kv/data/gluetun`. Kubernetes auth role
+`external-secrets-gluetun` is restricted to `vault-auth` in namespace `gluetun`,
+audience `vault`, with no default policy. The role and ACL were provisioned on
+2026-12-08; the secret was written with CAS=0 and read-back compared in memory.
+Kubernetes resources have not been deployed or verified live.
 
 The exact downloaded peer is used with the `custom` WireGuard provider.
 NetworkPolicy permits only UDP to `62.93.165.209:51820` outside the Pod, so DNS,
@@ -25,30 +30,37 @@ No desktop Transmission settings have been changed.
 
 ## Initial rollout
 
-Live changes require authorization. The Argo Application intentionally has manual
-sync while the PVC is initialized. Do not start the Deployment before upload.
+Live changes require authorization. The Argo Application uses manual sync.
 
-1. Recheck cluster connectivity, Longhorn health, Harbor access and admission.
-   Namespace `gluetun` permits the VPN's UID 0, NET_ADMIN and exact `/dev/net/tun`
-   CharDevice mount; the container itself is not privileged, has no host network
-   and does not mount a service-account token. Restricted/audit warnings remain
-   visible. Do not introduce unverified blanket Kyverno exceptions.
-2. Reconcile the namespace and AppProject destination, then selectively sync only
-   the PVC, NetworkPolicy and Service. Create `bootstrap/pod-config-loader.yaml`
-   with `kubectl create -f` once the PVC exists. The loader expires after 30 minutes.
-3. Upload without printing the file, creating an API Secret or putting key material
-   in arguments. Do not enable shell tracing. The following is a live write:
+1. Recheck cluster connectivity, Harbor access and admission. Namespace `gluetun`
+   permits the VPN's UID 0, NET_ADMIN and exact `/dev/net/tun` CharDevice mount;
+   the container itself is not privileged, has no host network and does not mount
+   a service-account token. Restricted/audit warnings remain visible. Do not
+   introduce unverified blanket Kyverno exceptions.
+2. Reconcile the namespace and AppProject destination, then sync the application.
+   Sync waves create the ServiceAccount, SecretStore and ExternalSecret before
+   the Deployment. Verify both SecretStore and ExternalSecret are Ready and
+   compare the projected configuration in memory without displaying it.
+3. Verify Deployment readiness and tunnel traffic. Image pull, capability
+   sufficiency, read-only-root compatibility and admission remain untested live.
+   Resolve actual failures before claiming readiness.
 
-   ```sh
-   kubectl exec -i -n gluetun gluetun-config-loader -- /bin/sh -ec \
-     'umask 077; cat > /config/wg0.conf.new; chmod 600 /config/wg0.conf.new; mv /config/wg0.conf.new /config/wg0.conf' \
-     < /home/shaman007/Downloads/k8s-CZ-100.conf
-   ```
+To recreate OpenBao access for this application with an authorized admin session:
 
-4. Verify file mode/size without displaying contents, delete the loader, and wait
-   for PVC detachment. Sync the Deployment and verify readiness and tunnel traffic.
-   Image pull, capability sufficiency, read-only-root compatibility and admission
-   have not been tested live. Resolve actual failures before claiming readiness.
+```sh
+bao-desktop admin -- vault policy write gluetun gluetun/openbao-policy.hcl
+bao-desktop admin -- vault write auth/kubernetes/role/external-secrets-gluetun \
+  bound_service_account_names=vault-auth bound_service_account_namespaces=gluetun \
+  audience=vault token_policies=gluetun token_no_default_policy=true \
+  token_ttl=1h token_max_ttl=24h
+```
+
+To replace the configuration, write the file directly using `vault kv put`
+`wg0_conf=@/absolute/path.conf` through the administrative wrapper; use CAS with
+its currently observed version. Never print the file or place its contents in
+arguments. Update the NetworkPolicy endpoint if the peer changes. Restart the
+Deployment after External Secrets has refreshed: changing the mounted file alone
+does not prove Gluetun has reloaded its configuration.
 
 ## Clients
 
@@ -87,9 +99,8 @@ failure test block the tunnel peer and verify proxy requests fail without direct
 fallback, then restore and verify reconnection. Readiness alone is insufficient.
 
 Rollback: stop/remove the Gluetun Deployment and Service and restore any modified
-client proxy settings/labels. Retain the PVC; deleting it requires separate data
-deletion approval. Do not remove the original config until storage migration and
-replacement credentials have been verified.
+client proxy settings/labels. Retain the OpenBao secret unless its deletion is explicitly authorized.
+Do not remove the original downloaded file until the deployed tunnel is verified.
 
 References: [WireGuard files](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/wireguard.md),
 [HTTP proxy](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/http-proxy.md).
