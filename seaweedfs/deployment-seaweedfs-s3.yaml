@@ -67,7 +67,7 @@ spec:
       containers:
         # MASTER
         - name: master
-          image: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+          image: docker.io/chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
           imagePullPolicy: IfNotPresent
           args:
             - "master"
@@ -129,7 +129,7 @@ spec:
               memory: 192Mi
         # VOLUME
         - name: volume
-          image: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+          image: docker.io/chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
           imagePullPolicy: IfNotPresent
           args:
             - "volume"
@@ -192,7 +192,7 @@ spec:
               memory: 3Gi
         # FILER
         - name: filer
-          image: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+          image: docker.io/chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -274,7 +274,7 @@ spec:
               memory: 1600Mi
         # S3 GATEWAY
         - name: s3
-          image: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+          image: docker.io/chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
