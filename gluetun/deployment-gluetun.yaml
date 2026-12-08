@@ -85,7 +85,7 @@ spec:
             - name: tmp
               mountPath: /tmp
         - name: wireguard-gateway
-          image: lscr.io/linuxserver/wireguard@sha256:46c207bbe7dfaec357eba677f9a636df0f0619a692323a88ba077f803328235c
+          image: harbor.andreybondarenko.com/dockerhub/linuxserver/wireguard@sha256:46c207bbe7dfaec357eba677f9a636df0f0619a692323a88ba077f803328235c
           command:
           - /bin/sh
           - /opt/gateway/gateway.sh
