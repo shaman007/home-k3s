@@ -1,2 +1,5 @@
-PyYAML
+# Temporary CVE-2026-142207 fix until a patched PyPI release is available.
+# https://github.com/yaml/pyyaml/pull/984; parser matches 6.0.4 plus the fix.
+# Keep the commit and archive hash pinned; replace with the fixed release later.
+PyYAML @ https://codeload.github.com/yaml/pyyaml/tar.gz/a6e433213807e86a2269dcec69c119037334d07e#sha256=8620e6d28d9b75c9ae532074aa9cb77cf150e177e5ef67d8cc9468ccec377dd8
 defusedxml==0.7.1
