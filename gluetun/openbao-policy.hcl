@@ -2,3 +2,8 @@
 path "kv/data/gluetun" {
   capabilities = ["read"]
 }
+
+# External Secrets validates its own token before reading provider data.
+path "auth/token/lookup-self" {
+  capabilities = ["read"]
+}

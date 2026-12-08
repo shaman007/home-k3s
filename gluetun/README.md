@@ -7,9 +7,24 @@ The original downloaded configuration remains outside Git.
 
 OpenBao ACL `gluetun` grants read only to `kv/data/gluetun`. Kubernetes auth role
 `external-secrets-gluetun` is restricted to `vault-auth` in namespace `gluetun`,
-audience `vault`, with no default policy. The role and ACL were provisioned on
+audience `vault`, with no default policy. The ACL also permits `auth/token/lookup-self`, required
+for ESO provider validation. The role and ACL were provisioned on
 2026-12-08; the secret was written with CAS=0 and read-back compared in memory.
-Kubernetes resources have not been deployed or verified live.
+Deployed through Argo CD at revision `35fd1bcefd19596ed74bea0c0d025a1bf0043798`.
+The ESO Secret was compared in memory with the source file. HTTP/HTTPS proxy
+requests from the computer and an allowed Pod on another node returned VPN IPv4
+`159.26.111.15` (direct desktop IPv4 was `81.19.4.105`); IPv6-only HTTPS returned
+`2a02:6ea0:1201:6187::23`. These are observed addresses, not fixed contracts.
+A fresh unlabeled client Pod on another node was blocked (bounded 8-second
+connection test); all temporary diagnostic Pods and the test port-forward were
+removed. Removing a label from an existing client did not immediately revoke its
+traffic; do not treat label removal as immediate connection revocation. A deliberate
+tunnel-failure/recovery test remains unperformed. DNS routes and IPv6 routes point
+to `tun0`; both Gluetun OUTPUT chains default to DROP.
+The Deployment requires a writable root filesystem because startup creates its
+internal user in `/etc/passwd`; only NET_ADMIN is added, without privileged mode.
+The live Deployment has this fix; publish this repository change before another
+Argo sync to avoid restoring the original failing read-only-root setting.
 
 The exact downloaded peer is used with the `custom` WireGuard provider.
 NetworkPolicy permits only UDP to `62.93.165.209:51820` outside the Pod, so DNS,
@@ -41,9 +56,9 @@ Live changes require authorization. The Argo Application uses manual sync.
    Sync waves create the ServiceAccount, SecretStore and ExternalSecret before
    the Deployment. Verify both SecretStore and ExternalSecret are Ready and
    compare the projected configuration in memory without displaying it.
-3. Verify Deployment readiness and tunnel traffic. Image pull, capability
-   sufficiency, read-only-root compatibility and admission remain untested live.
-   Resolve actual failures before claiming readiness.
+3. Verify Deployment readiness and tunnel traffic. Image pull, admission, NET_ADMIN sufficiency and the writable-root
+   startup fix have been verified live. Keep the Pod root filesystem writable
+   unless a separately tested replacement for internal user creation is added.
 
 To recreate OpenBao access for this application with an authorized admin session:
 

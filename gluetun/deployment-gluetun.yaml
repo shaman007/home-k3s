@@ -51,7 +51,8 @@ spec:
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            # Gluetun creates its internal user in /etc/passwd at startup.
+            readOnlyRootFilesystem: false
             capabilities:
               drop: [ALL]
               add: [NET_ADMIN]
