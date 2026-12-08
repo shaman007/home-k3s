@@ -4,6 +4,13 @@ metadata:
   name: gluetun-wireguard-gateway
   namespace: gluetun
 data:
+  control.toml: |
+    # Read-only port metadata over the authenticated desktop WireGuard tunnel.
+    # No other API route is granted by this role; port 8000 has no Service.
+    [[roles]]
+    name = "transmission-port-reader"
+    routes = ["GET /v1/portforward"]
+    auth = "none"
   gateway.sh: |
     #!/bin/sh
     set -eu
@@ -14,14 +21,45 @@ data:
     ip addr replace 10.77.240.1/30 dev wg-local
     ip link set wg-local mtu 1280 up
     ip rule show | grep -q "^90:.*to 10.77.240.0/30 lookup main" || ip rule add pref 90 to 10.77.240.0/30 lookup main
+    current_port=unset
     while :; do
       for tool in iptables-nft; do
         $tool -C INPUT -i eth0 -p udp --dport 51821 -j ACCEPT 2>/dev/null || $tool -I INPUT 1 -i eth0 -p udp --dport 51821 -j ACCEPT
         $tool -C INPUT -i wg-local -p udp --dport 53 -j ACCEPT 2>/dev/null || $tool -I INPUT 1 -i wg-local -p udp --dport 53 -j ACCEPT
         $tool -C INPUT -i wg-local -p tcp --dport 53 -j ACCEPT 2>/dev/null || $tool -I INPUT 1 -i wg-local -p tcp --dport 53 -j ACCEPT
+        $tool -C INPUT -i wg-local -s 10.77.240.2/32 -p tcp --dport 8000 -j ACCEPT 2>/dev/null || $tool -I INPUT 1 -i wg-local -s 10.77.240.2/32 -p tcp --dport 8000 -j ACCEPT
         $tool -C FORWARD -i wg-local -o tun0 -s 10.77.240.2/32 -j ACCEPT 2>/dev/null || $tool -I FORWARD 1 -i wg-local -o tun0 -s 10.77.240.2/32 -j ACCEPT
         $tool -C FORWARD -i tun0 -o wg-local -d 10.77.240.2/32 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || $tool -I FORWARD 1 -i tun0 -o wg-local -d 10.77.240.2/32 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
         $tool -t nat -C POSTROUTING -s 10.77.240.2/32 -o tun0 -j MASQUERADE 2>/dev/null || $tool -t nat -A POSTROUTING -s 10.77.240.2/32 -o tun0 -j MASQUERADE
+        # Query the same live lease as the desktop; avoid status-file ownership
+        # changes, extra capabilities and stale files after a tunnel restart.
+        port=$(curl --noproxy '*' --fail --silent --max-time 2 http://127.0.0.1:8000/v1/portforward | sed -n 's/.*"port":[[:space:]]*\([0-9][0-9]*\).*/\1/p' || true)
+        case "$port" in ''|*[!0-9]*) port=0 ;; esac
+        if [ "${#port}" -gt 5 ] || [ "$port" -lt 1024 ] || [ "$port" -gt 65535 ]; then port=0; fi
+        $tool -t nat -N TRVPN_DNAT 2>/dev/null || true
+        $tool -N TRVPN_IN 2>/dev/null || true
+        $tool -t nat -C PREROUTING -i tun0 -j TRVPN_DNAT 2>/dev/null || $tool -t nat -I PREROUTING 1 -i tun0 -j TRVPN_DNAT
+        $tool -C FORWARD -i tun0 -o wg-local -d 10.77.240.2/32 -j TRVPN_IN 2>/dev/null || $tool -I FORWARD 1 -i tun0 -o wg-local -d 10.77.240.2/32 -j TRVPN_IN
+        # Rebuild only our chains when the lease changes or rules are reset.
+        repair=false
+        if [ "$port" -ne 0 ]; then
+          for proto in tcp udp; do
+            $tool -t nat -C TRVPN_DNAT -p "$proto" --dport "$port" -j DNAT --to-destination "10.77.240.2:$port" 2>/dev/null || repair=true
+            $tool -C TRVPN_IN -p "$proto" --dport "$port" -j ACCEPT 2>/dev/null || repair=true
+          done
+        fi
+        if [ "$port" != "$current_port" ] || [ "$repair" = true ]; then
+          $tool -F TRVPN_IN
+          $tool -t nat -F TRVPN_DNAT
+          if [ "$port" -ne 0 ]; then
+            for proto in tcp udp; do
+              $tool -t nat -A TRVPN_DNAT -p "$proto" --dport "$port" -j DNAT --to-destination "10.77.240.2:$port"
+              $tool -A TRVPN_IN -p "$proto" --dport "$port" -j ACCEPT
+            done
+          fi
+          current_port=$port
+          echo "Transmission incoming TCP/UDP port: $port"
+        fi
       done
       sleep 3 & wait $!
     done

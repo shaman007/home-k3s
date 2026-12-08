@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/wireguard-gateway-script: "083b44096af1ccbb451301d521a77ecde2a262a7355b9efc76fc1b7ee031d2d7"
+        checksum/wireguard-gateway-script: "fea055385032d3ac4c8eeeeb07ebae12de5009f2797a7b0501ed1740dad9fb46"
       labels:
         app.kubernetes.io/name: gluetun
     spec:
@@ -35,6 +35,15 @@ spec:
               value: custom
             - name: VPN_TYPE
               value: wireguard
+            - name: VPN_PORT_FORWARDING
+              value: "on"
+            - name: VPN_PORT_FORWARDING_PROVIDER
+              value: protonvpn
+            # Keep the UID 1000 status file outside /tmp/gluetun (mode 0644).
+            - name: VPN_PORT_FORWARDING_STATUS_FILE
+              value: /tmp/forwarded_port
+            - name: HTTP_CONTROL_SERVER_AUTH_CONFIG_FILEPATH
+              value: /opt/gateway/control.toml
             - name: HTTPPROXY
               value: "on"
             - name: HTTPPROXY_LISTENING_ADDRESS
@@ -57,7 +66,8 @@ spec:
             readOnlyRootFilesystem: false
             capabilities:
               drop: [ALL]
-              add: [NET_ADMIN]
+              # Native port forwarding chowns its status file to PUID/PGID.
+              add: [NET_ADMIN, CHOWN]
           resources:
             requests:
               cpu: 50m
@@ -84,6 +94,9 @@ spec:
               mountPath: /dev/net/tun
             - name: tmp
               mountPath: /tmp
+            - name: gateway-script
+              mountPath: /opt/gateway
+              readOnly: true
         - name: wireguard-gateway
           image: harbor.andreybondarenko.com/dockerhub/linuxserver/wireguard@sha256:46c207bbe7dfaec357eba677f9a636df0f0619a692323a88ba077f803328235c
           command:

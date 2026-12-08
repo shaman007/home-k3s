@@ -140,3 +140,31 @@ Do not remove the original downloaded file until the deployed tunnel is verified
 
 References: [WireGuard files](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/wireguard.md),
 [HTTP proxy](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/http-proxy.md).
+
+## Incoming Transmission peer port
+
+Proton NAT-PMP is enabled in the existing WireGuard identity. The custom provider
+uses VPN_PORT_FORWARDING=on and VPN_PORT_FORWARDING_PROVIDER=protonvpn. Gluetun
+renews the provider lease automatically. The status path is /tmp/forwarded_port;
+/tmp/gluetun is created without a directory execute bit by this version. Native
+port forwarding also chowns that file to UID/GID 1000, so only the Gluetun
+container adds CHOWN alongside NET_ADMIN, explicitly authorized on 2026-12-08.
+PUID/PGID and the gateway's capabilities are unchanged.
+
+The gateway reads the live GET /v1/portforward API and forwards exactly that
+TCP/UDP port from tun0 to 10.77.240.2 with the same destination port. Dedicated
+TRVPN_DNAT/TRVPN_IN chains replace their old port rules when the lease changes;
+an invalid or absent lease clears them. The desktop's return traffic follows its
+existing isolated WireGuard route. No peer-port NodePort or LAN firewall rule is
+required. Do not redirect to an unrelated fixed local peer port: Transmission
+must announce the actual public port.
+
+control.toml grants only GET /v1/portforward without a second password, reached
+through the authenticated desktop WireGuard tunnel. INPUT permits port 8000 only
+on wg-local from 10.77.240.2; there is no Service for it. Other control routes
+remain authenticated (401 verified). The desktop synchronizer runs in the same
+network namespace and talks to Transmission RPC only on namespace loopback.
+Its permanent units, settings and restore procedure are in dotfiles docs/transmission-vpn.md.
+
+Repository changes must be published before the next Argo sync; this application
+uses manual sync. Direct runtime verification does not publish this repository.
