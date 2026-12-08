@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gluetun
+  namespace: gluetun
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: gluetun
+  ports:
+    - name: http-proxy
+      port: 8888
+      targetPort: http-proxy

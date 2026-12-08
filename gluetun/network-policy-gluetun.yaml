@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gluetun
+  namespace: gluetun
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              networking.andreybondarenko.com/proton-proxy-client: "true"
+      ports:
+        - port: 8888
+          protocol: TCP
+  egress:
+    # Outer tunnel only; DNS and proxy destinations travel inside WireGuard.
+    # Update this together with wg0.conf when changing Proton servers.
+    - to:
+        - ipBlock:
+            cidr: 62.93.165.209/32
+      ports:
+        - port: 51820
+          protocol: UDP

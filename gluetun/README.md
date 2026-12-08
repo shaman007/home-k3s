@@ -1,0 +1,95 @@
+# Proton VPN HTTP proxy
+
+Prepared configuration, not yet deployed or verified against the cluster.
+Gluetun v3.41.3 reads `/gluetun/wireguard/wg0.conf` from a retained Longhorn PVC.
+The user explicitly approved this temporary secret-storage exception; do not
+commit the downloaded configuration. Migrate to OpenBao/ExternalSecret later.
+The PVC and its backups contain the private key; restrict their access accordingly.
+
+The exact downloaded peer is used with the `custom` WireGuard provider.
+NetworkPolicy permits only UDP to `62.93.165.209:51820` outside the Pod, so DNS,
+HTTP and HTTPS destinations must travel inside the tunnel. Keep the peer rule
+aligned with the configuration when replacing it. No DNS egress exception or
+`FIREWALL_OUTBOUND_SUBNETS` bypass is configured. Gluetun's firewall stays enabled.
+
+This is an HTTP proxy with HTTPS CONNECT support, not SOCKS or a transparent
+gateway. Applications must support an HTTP proxy. Other Pod traffic is unaffected;
+client-side egress policies are needed if those applications must never bypass it.
+
+Transmission on the desktop is not covered by this HTTP proxy: its web proxy
+settings do not tunnel peer connections, DHT or UDP tracker traffic. Do not claim
+that HTTP_PROXY/HTTPS_PROXY protects its torrent traffic. For that requirement,
+use a desktop network namespace with a VPN and kill switch, or run Transmission
+in the same Pod network as Gluetun (which moves downloads into the cluster).
+No desktop Transmission settings have been changed.
+
+## Initial rollout
+
+Live changes require authorization. The Argo Application intentionally has manual
+sync while the PVC is initialized. Do not start the Deployment before upload.
+
+1. Recheck cluster connectivity, Longhorn health, Harbor access and admission.
+   Namespace `gluetun` permits the VPN's UID 0, NET_ADMIN and exact `/dev/net/tun`
+   CharDevice mount; the container itself is not privileged, has no host network
+   and does not mount a service-account token. Restricted/audit warnings remain
+   visible. Do not introduce unverified blanket Kyverno exceptions.
+2. Reconcile the namespace and AppProject destination, then selectively sync only
+   the PVC, NetworkPolicy and Service. Create `bootstrap/pod-config-loader.yaml`
+   with `kubectl create -f` once the PVC exists. The loader expires after 30 minutes.
+3. Upload without printing the file, creating an API Secret or putting key material
+   in arguments. Do not enable shell tracing. The following is a live write:
+
+   ```sh
+   kubectl exec -i -n gluetun gluetun-config-loader -- /bin/sh -ec \
+     'umask 077; cat > /config/wg0.conf.new; chmod 600 /config/wg0.conf.new; mv /config/wg0.conf.new /config/wg0.conf' \
+     < /home/shaman007/Downloads/k8s-CZ-100.conf
+   ```
+
+4. Verify file mode/size without displaying contents, delete the loader, and wait
+   for PVC detachment. Sync the Deployment and verify readiness and tunnel traffic.
+   Image pull, capability sufficiency, read-only-root compatibility and admission
+   have not been tested live. Resolve actual failures before claiming readiness.
+
+## Clients
+
+Add this label to the client Pod template:
+
+```yaml
+networking.andreybondarenko.com/proton-proxy-client: "true"
+```
+
+Set `HTTP_PROXY` and `HTTPS_PROXY` to
+`http://gluetun.gluetun.svc.cluster.local:8888`. Both use an `http://` URL because
+HTTPS uses CONNECT. Set application-specific `NO_PROXY` for internal destinations
+as needed. Client namespace egress policies must separately allow this Service.
+The label grants proxy access; limit who can label/create Pods if that is a boundary.
+
+On the computer, initially use an authenticated Kubernetes port-forward:
+
+```sh
+kubectl port-forward -n gluetun service/gluetun 8888:8888 --address 127.0.0.1
+curl --fail --proxy http://127.0.0.1:8888 https://api.ipify.org
+```
+
+Configure the browser/application HTTP and HTTPS proxy as `127.0.0.1:8888`.
+Keep the port-forward running. It exposes nothing on the LAN and requires no
+proxy password. Pod network policy does not secure API-authorized port-forward;
+Kubernetes RBAC controls that access. A permanent LAN LoadBalancer remains pending
+live address availability, source allowlist and routing checks.
+
+## Acceptance and rollback
+
+Verify HTTP and HTTPS from a labeled client Pod and through the computer's
+port-forward; compare the egress IP with the direct connection. Confirm an
+unlabeled Pod cannot connect. Inspect DNS/IPv6 paths and Cilium flows; prove the
+outer Pod traffic contains only the permitted UDP peer. During an authorized
+failure test block the tunnel peer and verify proxy requests fail without direct
+fallback, then restore and verify reconnection. Readiness alone is insufficient.
+
+Rollback: stop/remove the Gluetun Deployment and Service and restore any modified
+client proxy settings/labels. Retain the PVC; deleting it requires separate data
+deletion approval. Do not remove the original config until storage migration and
+replacement credentials have been verified.
+
+References: [WireGuard files](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/wireguard.md),
+[HTTP proxy](https://github.com/qdm12/gluetun-wiki/blob/main/setup/options/http-proxy.md).
