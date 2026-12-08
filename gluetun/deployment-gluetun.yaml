@@ -12,6 +12,8 @@ spec:
       app.kubernetes.io/name: gluetun
   template:
     metadata:
+      annotations:
+        checksum/wireguard-gateway-script: "083b44096af1ccbb451301d521a77ecde2a262a7355b9efc76fc1b7ee031d2d7"
       labels:
         app.kubernetes.io/name: gluetun
     spec:
@@ -82,6 +84,47 @@ spec:
               mountPath: /dev/net/tun
             - name: tmp
               mountPath: /tmp
+        - name: wireguard-gateway
+          image: lscr.io/linuxserver/wireguard@sha256:46c207bbe7dfaec357eba677f9a636df0f0619a692323a88ba077f803328235c
+          command:
+          - /bin/sh
+          - /opt/gateway/gateway.sh
+          ports:
+          - name: wg-local
+            containerPort: 51821
+            protocol: UDP
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+              - ALL
+              add:
+              - NET_ADMIN
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+          - name: wireguard
+            mountPath: /run/wireguard
+            readOnly: true
+          - name: gateway-script
+            mountPath: /opt/gateway
+            readOnly: true
+          readinessProbe:
+            exec:
+              command:
+              - /bin/sh
+              - -ec
+              - ip link show wg-local >/dev/null
+            periodSeconds: 5
       volumes:
         - name: state
           emptyDir:
@@ -97,3 +140,6 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 32Mi
+        - name: gateway-script
+          configMap:
+            name: gluetun-wireguard-gateway

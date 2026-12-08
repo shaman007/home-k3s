@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gluetun-wireguard-gateway
+  namespace: gluetun
+data:
+  gateway.sh: |
+    #!/bin/sh
+    set -eu
+    ip link show wg-local >/dev/null 2>&1 || ip link add wg-local type wireguard
+    trap 'ip link del wg-local 2>/dev/null || true' EXIT
+    trap 'exit 0' TERM INT
+    wg setconf wg-local /run/wireguard/ingress.conf
+    ip addr replace 10.77.240.1/30 dev wg-local
+    ip link set wg-local mtu 1280 up
+    ip rule show | grep -q "^90:.*to 10.77.240.0/30 lookup main" || ip rule add pref 90 to 10.77.240.0/30 lookup main
+    while :; do
+      for tool in iptables-nft; do
+        $tool -C INPUT -i eth0 -p udp --dport 51821 -j ACCEPT 2>/dev/null || $tool -I INPUT 1 -i eth0 -p udp --dport 51821 -j ACCEPT
+        $tool -C INPUT -i wg-local -p udp --dport 53 -j ACCEPT 2>/dev/null || $tool -I INPUT 1 -i wg-local -p udp --dport 53 -j ACCEPT
+        $tool -C INPUT -i wg-local -p tcp --dport 53 -j ACCEPT 2>/dev/null || $tool -I INPUT 1 -i wg-local -p tcp --dport 53 -j ACCEPT
+        $tool -C FORWARD -i wg-local -o tun0 -s 10.77.240.2/32 -j ACCEPT 2>/dev/null || $tool -I FORWARD 1 -i wg-local -o tun0 -s 10.77.240.2/32 -j ACCEPT
+        $tool -C FORWARD -i tun0 -o wg-local -d 10.77.240.2/32 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || $tool -I FORWARD 1 -i tun0 -o wg-local -d 10.77.240.2/32 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+        $tool -t nat -C POSTROUTING -s 10.77.240.2/32 -o tun0 -j MASQUERADE 2>/dev/null || $tool -t nat -A POSTROUTING -s 10.77.240.2/32 -o tun0 -j MASQUERADE
+      done
+      sleep 3 & wait $!
+    done

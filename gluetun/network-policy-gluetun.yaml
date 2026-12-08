@@ -15,6 +15,13 @@ spec:
       ports:
         - port: 8888
           protocol: TCP
+    # Dedicated authenticated WireGuard client on the desktop LAN address.
+    - from:
+        - ipBlock:
+            cidr: 192.168.30.79/32
+      ports:
+        - port: 51821
+          protocol: UDP
   egress:
     # Outer tunnel only; DNS and proxy destinations travel inside WireGuard.
     # Update this together with wg0.conf when changing Proton servers.

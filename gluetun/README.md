@@ -41,7 +41,28 @@ settings do not tunnel peer connections, DHT or UDP tracker traffic. Do not clai
 that HTTP_PROXY/HTTPS_PROXY protects its torrent traffic. For that requirement,
 use a desktop network namespace with a VPN and kill switch, or run Transmission
 in the same Pod network as Gluetun (which moves downloads into the cluster).
-No desktop Transmission settings have been changed.
+The local desktop Transmission now uses a separate WireGuard ingress into this
+Pod, not the HTTP proxy. `wireguard-gateway` accepts only the authenticated desktop
+peer on UDP NodePort 31820, restricted to source `192.168.30.79/32`, forwards only
+through Proton `tun0`, and NATs `10.77.240.2/32`. Its ingress key is delivered as
+`ingress.conf` from OpenBao `kv/gluetun` field `ingress_wg_conf`. The separate client
+configuration is in `kv/desktop/transmission-vpn`, consumed only by the desktop
+launcher. These keys are independent of the Proton identity.
+
+The local Flatpak launcher, namespace helper, OpenBao profile and restore steps
+are tracked in `/home/shaman007/git/dotfiles/docs/transmission-vpn.md`. Desktop
+IPv4 TCP/UDP use the existing Proton tunnel; desktop Transmission IPv6 is blocked
+because Pod IPv6 forwarding is disabled. Local download/resume data stays on the
+computer. The namespace has only loopback and WireGuard, with no veth/direct
+internet route. Default Flatpak launches have networking disabled; the custom
+launcher shares only the isolated namespace. Reboot recreates the namespace on
+launch; expired Bao sessions initiate the existing login flow.
+
+The gateway manifests were deployed locally for runtime verification; publish
+these changes before another Argo sync. The script checksum annotation causes
+rollout when the forwarding script changes. The script tolerates repeated starts.
+Do not grant SYS_MODULE or privileged mode; use the existing Talos WireGuard
+kernel support. The gateway needs only NET_ADMIN and at least 32Mi memory.
 
 ## Initial rollout
 
