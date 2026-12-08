@@ -26,6 +26,7 @@ PROJECT_APPLICATIONS = {
     "dawarich",
     "element",
     "firefox-sync",
+    "gluetun",
     "harbor",
     "harbor-custom",
     "harbor-network-policy",
@@ -132,7 +133,8 @@ PROJECT_MEMBERS = {
 }
 
 SELF_HEAL_EXEMPT_APPLICATIONS = {"lenka"}
-MANUAL_SYNC_APPLICATIONS = set()
+# Gluetun remains manual until its initial VPN deployment is authorized.
+MANUAL_SYNC_APPLICATIONS = {"gluetun"}
 
 PRUNE_REQUIRED_APPLICATIONS = {
     "alloy",
