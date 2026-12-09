@@ -105,7 +105,7 @@ spec:
                 path: passwd
         - name: mail-lh
           persistentVolumeClaim:
-            claimName: mail-lh
+            claimName: mail-encrypted
         - name: queue
           emptyDir:
             sizeLimit: 500Mi

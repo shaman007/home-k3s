@@ -107,4 +107,4 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: valkey-mail-lh
+            claimName: valkey-mail-encrypted

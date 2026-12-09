@@ -69,10 +69,10 @@ spec:
                 path: virtual
         - name: mail-lh
           persistentVolumeClaim:
-            claimName: mail-lh
+            claimName: mail-encrypted
         - name: spool
           persistentVolumeClaim:
-            claimName: queue-lh
+            claimName: queue-encrypted
         - name: queue
           emptyDir:
             sizeLimit: 500Mi

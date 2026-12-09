@@ -83,7 +83,7 @@ spec:
               defaultMode: 365
           - name: mail-lh
             persistentVolumeClaim:
-              claimName: mail-lh
+              claimName: mail-encrypted
           - name: runtime
             emptyDir:
               sizeLimit: 16Mi
