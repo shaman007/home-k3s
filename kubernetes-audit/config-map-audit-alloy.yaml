@@ -135,7 +135,7 @@ data:
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "keycloak") (eq .verb "list"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "loki") (eq .verb "get") (eq .target_name "loki-objstore-secret"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "loki") (eq .verb "list"))
-          (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "mail") (eq .verb "get") (or (eq .target_name "andreybondarenko.key") (eq .target_name "passwd") (eq .target_name "workercontroller")))
+          (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "mail") (eq .verb "get") (or (eq .target_name "andreybondarenko.key") (eq .target_name "mail-storage-encryption") (eq .target_name "passwd") (eq .target_name "workercontroller")))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "mail") (eq .verb "list"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "mastodon") (eq .verb "get") (or (eq .target_name "bookmarked-media-sync") (eq .target_name "elasticsearch-password") (eq .target_name "mail") (eq .target_name "mastodon") (eq .target_name "mastodon-oidc-secret") (eq .target_name "mastodon-redis") (eq .target_name "postgres-password")))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "mastodon") (eq .verb "list"))
