@@ -1,4 +1,4 @@
-FROM python:3.15.2-slim-bookworm
+FROM python:3.15.3-slim-bookworm
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libopus0 \
     && rm -rf /var/lib/apt/lists/*
