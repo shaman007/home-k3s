@@ -119,6 +119,8 @@ data:
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "dawarich") (eq .verb "list"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "firefox-sync") (eq .verb "get") (eq .target_name "firefox-sync-env"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "firefox-sync") (eq .verb "list"))
+          (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "gluetun") (eq .verb "get") (eq .target_name "gluetun-wireguard"))
+          (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "gluetun") (eq .verb "list"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "headlamp") (eq .verb "get") (eq .target_name "headlamp-oidc-secret"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "headlamp") (eq .verb "list"))
           (and (eq .actor "system:serviceaccount:external-secrets:external-secrets") (eq .target_namespace "hister") (eq .verb "get") (eq .target_name "hister-access-token"))
