@@ -25,6 +25,8 @@ spec:
     - server: https://kubernetes.default.svc
       namespace: seaweedfs
   clusterResourceWhitelist:
+    - group: storage.k8s.io
+      kind: StorageClass
     - group: admissionregistration.k8s.io
       kind: MutatingAdmissionPolicy
     - group: admissionregistration.k8s.io

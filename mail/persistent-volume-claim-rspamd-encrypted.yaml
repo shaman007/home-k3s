@@ -1,0 +1,25 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  namespace: mail
+  name: rspamd-encrypted
+  labels:
+    app: rspamd
+    tier: mail
+    app.kubernetes.io/name: rspamd
+    app.kubernetes.io/instance: rspamd
+    app.kubernetes.io/version: 4.0.0
+    app.kubernetes.io/managed-by: argoCD
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/backup-daily-retain31-a: enabled
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: longhorn-encrypted-mail
+  resources:
+    requests:
+      storage: 1073741824

@@ -1,0 +1,27 @@
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-encrypted-mail
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+# Retain the encrypted volume even if its claim is accidentally removed.
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  encrypted: "true"
+  dataEngine: v1
+  numberOfReplicas: "2"
+  staleReplicaTimeout: "30"
+  fsType: ext4
+  dataLocality: best-effort
+  disableRevisionCounter: "true"
+  unmapMarkSnapChainRemoved: ignored
+  backupTargetName: default
+  recurringJobSelector: '[{"name":"trim-daily-a","isGroup":false}]'
+  csi.storage.k8s.io/node-stage-secret-name: mail-storage-encryption
+  csi.storage.k8s.io/node-stage-secret-namespace: mail
+  csi.storage.k8s.io/node-publish-secret-name: mail-storage-encryption
+  csi.storage.k8s.io/node-publish-secret-namespace: mail
+  csi.storage.k8s.io/node-expand-secret-name: mail-storage-encryption
+  csi.storage.k8s.io/node-expand-secret-namespace: mail

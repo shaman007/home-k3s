@@ -203,7 +203,8 @@
       "mail"
     ],
     "paths": [
-      "mail"
+      "mail",
+      "mail-storage"
     ]
   },
   "external-secrets-mastodon": {

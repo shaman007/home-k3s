@@ -1,0 +1,26 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  namespace: mail
+  name: mail-encrypted
+  labels:
+    storage.k8s.io/name: longhorn
+    app: dovecot
+    tier: mail
+    app.kubernetes.io/name: dovecot
+    app.kubernetes.io/instance: dovecot
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: argoCD
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/backup-daily-retain31-b: enabled
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: longhorn-encrypted-mail
+  resources:
+    requests:
+      storage: 10Gi

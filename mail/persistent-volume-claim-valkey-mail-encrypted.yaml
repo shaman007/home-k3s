@@ -1,0 +1,25 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: valkey-mail-encrypted
+  namespace: mail
+  labels:
+    app: valkey
+    app.kubernetes.io/name: valkey
+    app.kubernetes.io/instance: mail-valkey
+    app.kubernetes.io/managed-by: argoCD
+    storage.k8s.io/name: longhorn
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/backup-daily-retain31-c: enabled
+    recurring-job.longhorn.io/trim-daily-c: enabled
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: longhorn-encrypted-mail
+  resources:
+    requests:
+      storage: 1Gi
