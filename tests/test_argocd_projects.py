@@ -133,8 +133,6 @@ PROJECT_MEMBERS = {
 }
 
 SELF_HEAL_EXEMPT_APPLICATIONS = {"lenka"}
-# Gluetun remains manual until its initial VPN deployment is authorized.
-MANUAL_SYNC_APPLICATIONS = {"gluetun"}
 
 PRUNE_REQUIRED_APPLICATIONS = {
     "alloy",
@@ -499,9 +497,6 @@ class ArgoCdProjectsTest(unittest.TestCase):
     def test_automated_applications_self_heal_live_drift(self):
         """Require self-healing except for the explicitly recorded exemptions."""
         for name, application in self.applications.items():
-            if name in MANUAL_SYNC_APPLICATIONS:
-                self.assertNotIn("automated", application["spec"]["syncPolicy"], name)
-                continue
             automated = application["spec"]["syncPolicy"]["automated"]
             if name in SELF_HEAL_EXEMPT_APPLICATIONS:
                 self.assertFalse(automated.get("selfHeal", False))
