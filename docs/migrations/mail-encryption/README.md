@@ -2,10 +2,11 @@
 
 ## State and scope
 
-Preparation on 2026-12-09. No workload claim has been switched and no mail
-service has been stopped. Four additive encrypted PVCs are prepared locally;
-these changes are not published or deployed. Never publish a claim-name switch
-before the final offline copy is complete.
+Migration completed on 2026-12-09. Mail is running on the four encrypted
+replacements; the old PVCs are retained. See [the execution record](EXECUTION.md)
+for backup IDs, validation, the interruption interval and recovery caveats.
+The preparation notes below describe the staged migration; the execution record
+is authoritative for deployed state.
 
 | Current claim | Encrypted replacement | Capacity |
 | --- | --- | --- |

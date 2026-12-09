@@ -209,6 +209,7 @@ EXPECTED_CLUSTER_PERMISSIONS = {
         ("rbac.authorization.k8s.io", "ClusterRoleBinding"),
     },
     "storage": {
+        ("storage.k8s.io", "StorageClass"),
         ("admissionregistration.k8s.io", "MutatingAdmissionPolicy"),
         ("admissionregistration.k8s.io", "MutatingAdmissionPolicyBinding"),
         ("apiextensions.k8s.io", "CustomResourceDefinition"),
