@@ -337,7 +337,7 @@ spec:
                         \ --silent --show-error \\\n  --cacert \"$ca_cert\" \\\n  -X PATCH \\\n  -H \"Authorization: Bearer\
                         \ $token\" \\\n  -H 'Content-Type: application/strategic-merge-patch+json' \\\n  --data \"$payload\"\
                         \ \\\n  \"$api\"\n"
-                      image: docker.io/curlimages/curl:8.23.0
+                      image: docker.io/curlimages/curl:8.24.0
                       imagePullPolicy: IfNotPresent
                       name: restart-traefik
                       securityContext:

@@ -288,7 +288,7 @@ extraObjects:
             restartPolicy: OnFailure
             containers:
             - name: restart-traefik
-              image: docker.io/curlimages/curl:8.23.0
+              image: docker.io/curlimages/curl:8.24.0
               imagePullPolicy: IfNotPresent
               securityContext:
                 runAsUser: 100
