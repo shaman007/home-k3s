@@ -119,6 +119,14 @@ spec:
       - group: ""
         kind: Secret
         name: "sh.helm.release.v1.*"
+      # ESO intentionally retains these ownerless storage keys for CSI recovery.
+      # Exact names only; audit Secret-read detection remains unchanged.
+      - group: ""
+        kind: Secret
+        name: "mail-storage-encryption"
+      - group: ""
+        kind: Secret
+        name: "nextcloud-storage-encryption"
       # Retained bootstrap Secret, existing Harbor data claim, ACME account, and manually managed tagging egress policy.
       - group: ""
         kind: Secret
