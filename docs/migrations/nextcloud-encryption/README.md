@@ -1,12 +1,14 @@
 # Nextcloud volume encryption
 
-## Preparation
+## Migration scope
 
-Prepared 2026-12-10; no workload claim switch or downtime yet. Preserve Nextcloud
-34.0.4 and the current MariaDB 13.1.2 image exactly. This is a storage migration,
-not a database major-version change. About 114GiB of files are currently used;
-pre-copy them while the service runs, then quiesce writers and perform a final
-copy and full content/metadata verification. Actual downtime depends on scan and
+Migrated and full backup restores verified 2026-12-10; see
+[execution evidence](EXECUTION.md) for checksums and operational caveats.
+The cutover preserved Nextcloud 34.0.4 and the exact MariaDB 13.1.2 image.
+This is a storage migration,
+not a database major-version change. About 114GiB were used at the cutover;
+the procedure below pre-copies files while the service runs, then quiesces
+writers and performs a final copy and full content/metadata verification. Actual downtime depends on scan and
 copy speed and can be much longer than the small mail migration.
 
 | Original | Encrypted replacement | Capacity |
@@ -77,7 +79,11 @@ plaintext in secrets. Export read-back/checksum is not a full OpenBao restore.
 7. Start database and new Valkey, then web in maintenance mode. Verify DB integrity
    and baseline table/count checks, Nextcloud status/version, public HTTPS,
    storage access and background-job readiness. Disable maintenance mode only
-   after checks, restore cron, and validate real encrypted backup restore.
+   after checks, restore cron, and validate real encrypted backup restore. Before
+   starting a long restore probe, create a time-limited silence for only that
+   exact Pod's expected NotReady alert; remove it once Ready is reflected in
+   monitoring. Allow time for block download, data-locality rebuild and full
+   content hashing. Keep the probe read-only and deny its network/API access.
 8. Publish the claim switch while reconciliation is paused. Resume only on the
    exact published revision, restore parent/child controls and remove maintenance
    silences. Verify runtime, all backup/trim labels and each CI result separately.

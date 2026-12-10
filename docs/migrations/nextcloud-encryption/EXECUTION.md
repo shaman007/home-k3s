@@ -84,12 +84,27 @@ the large upload can continue after service resumes without mixing later writes.
 | MariaDB | backup-ce04c7c718933c12 |
 | Valkey | backup-d852c90a383e73e4 |
 
-**Verification in progress:** all three full backups are Completed. Isolated
-encrypted restore PVCs have been created for all three; the file restore is
-downloading. Its temporary verification volume uses one replica to avoid
-downloading the same backup twice; production volumes retain two replicas. Full
-restore and SHA256 results will be recorded here after completion. The initial empty-header backups are not counted
-as backups of user data.
+All three full data backups and isolated block restores completed. The read-only
+probe automatically opened all three restored LUKS filesystems and started at
+14:51:40 UTC. At 15:26:12 UTC, complete sorted per-file SHA256 record lists had
+identical aggregate digests for every frozen source/restored pair:
+
+| Dataset | Matching SHA256 aggregate |
+| --- | --- |
+| Files | `5cefb6c8b0ab3f728051e77a5ab1d2f977fc7a3d8d09b31d52584869790e4a8d` |
+| MariaDB | `5027b5a8a02a35ad13f3543fb07d68629e4a9a4c3fd54cb88bd049bafff08a84` |
+| Valkey | `7f9cdf6cde37d1b6b9c278ee7e18645a22579bfe9cfc85c0a3a2da5257a63851` |
+
+Only aggregate checksums were emitted; file names and contents were not logged.
+The large temporary verification volume requested one replica to avoid a second
+S3 download; production volumes retain two replicas. Best-effort data locality
+also rebuilt a local scratch copy, adding I/O contention during verification.
+
+The verification namespace, its three PVCs/PVs and Longhorn volumes, all four
+scratch StorageClasses, and the temporary Kyverno exception were then deleted
+and verified absent. All six consistent source/target backup records remained
+Completed after cleanup. Initial empty-header backups were not used as evidence
+of user-data recoverability.
 
 ## Keys and monitoring
 
@@ -98,34 +113,83 @@ role external-secrets-nextcloud-storage, bound to nextcloud/vault-auth. The shar
 DB role was not broadened. ESO retains the Kubernetes Secret for automatic CSI
 startup. A complete OpenBao export was written with mode 0600 and verified at
 /home/shaman007/git/secrets/openbao-full-2026-12-10-pre-nextcloud-migration.json;
-the owner handles GPG encryption and Git synchronization. This was an export
-verification, not a full OpenBao disaster-recovery test.
+a key-only file also exists at
+/home/shaman007/git/secrets/nextcloud-storage-key-2026-12-10.json (mode 0600).
+The owner handles GPG encryption and Git synchronization of both. This was an
+export verification, not a full OpenBao disaster-recovery test.
 
 The audit exception suppresses only successful ESO GET of the exact new
 Nextcloud secret. Errors, admin access and unrelated targets remain detected;
-real Alloy tests and post-reconcile Loki checks passed. A temporary Kyverno
-exception covers only exact copy/hash Pod names, commands, PVCs and bounded
-capabilities, expiring at 18:00 UTC. Positive tests matched; adding SYS_ADMIN
-still failed. It will be deleted after temporary probes finish.
+real Alloy tests and post-reconcile Loki checks passed. The temporary Kyverno
+exception covered only exact copy/hash Pod names, commands, PVCs and bounded
+capabilities, with an 18:00 UTC expiry. Positive tests matched; adding SYS_ADMIN
+still failed. The exception was explicitly deleted after the probes finished.
+
+Argo's UI positively identified the deliberately ownerless retained Secrets
+mail-storage-encryption and nextcloud-storage-encryption as the remaining orphan
+warnings. AppProject applications now ignores exactly these two Secret names;
+general orphan warnings and security audit remain enabled. The owner published
+this at dafb4f7212ad6cc150bbb3632f77c11fdf46833e; Nextcloud, mail and their parent
+were Synced/Healthy without conditions at that revision. Temporary copy Pods and
+their NetworkPolicy were removed from the production namespace.
 
 Silences c229c63e-8aba-4538-96b7-87fd2d9ea0ee and
 9ac64f94-169f-4128-b2ce-434da74695bd covered only affected Nextcloud Pod and
 mysql/valkey target alerts. Both were explicitly expired after service checks.
 
-## Remaining verification
+## Recovery boundaries
 
-Finish the large encrypted restore, compare restored content against the frozen
-originals using full sorted per-file SHA256 lists, remove temporary restore
-resources and the temporary policy exception, and record final verification. Automatic device reopening was exercised by
-Pod recreation and the Valkey node move; a whole-node reboot was not performed.
+Automatic device reopening was exercised by Pod recreation, the Valkey node
+move, and real encrypted backup restores. A whole-node reboot and a full OpenBao
+disaster-recovery restore were not performed. The owner still handles GPG
+protection and Git synchronization of the two plaintext emergency-export files.
 
 Original plaintext PVCs and old backups are deliberately retained for rollback.
 They are stale after new writes: do not switch back blindly or delete/sanitize
 them without an explicit retirement decision.
 
+## Controller recovery and concurrent patch updates
+
+After all block restores completed, the previously aborted Longhorn PostSync
+checks were retried only after read-only validation found all eight component
+specifications and all 14 recurring-job templates already matched the reviewed
+security contracts. Existing sync options and the trim-coverage-guard ConfigMap
+/data/guard.py ignore were preserved. Both actual hooks completed successfully
+at 14:53:55 UTC, without requiring component or schedule-template changes.
+The scoped operational Argo report then passed for longhorn-custom at efb9f66589a3150e24d85a6faf1b6d93784a8318.
+
+During background verification, Renovate advanced main with Tempo, Argo CD,
+Alloy and nginx patch updates. The web Pod was automatically recreated at
+14:39:12 UTC with nginx 1.31.11 and Alloy 1.22.1, retaining nextcloud-encrypted.
+All three web containers were Ready and public status remained Nextcloud 34.0.4,
+maintenance=false and needsDbUpgrade=false. The local checkout was fast-forwarded
+with the owner's explicit permission; no history was rewritten.
+
+The expected long restore produced a KubePodNotReady alert for the exact scratch
+Pod. Its time-limited silence c534a6e2-3bce-4d6e-9756-9b58ccc21bc2 was created late
+and explicitly removed after Ready was confirmed and the alert disappeared on
+all three Alertmanager replicas. Other alerts remained visible.
+
 ## CI
 
 Pre-commit, Validate Kubernetes, CodeQL and Codacy Security Scan all passed for
-01ec0ffc. External FOSSA License Compliance and Dependency Quality passed. FOSSA
-Security Analysis reports one vulnerability, identical to the pre-cutover
-71941f0f revision; this storage change did not introduce a dependency change.
+01ec0ffc, dafb4f72 and efb9f665. External FOSSA License Compliance and Dependency
+Quality passed. At the cutover check, Security Analysis reported one vulnerability
+on both 01ec0ffc and the earlier 71941f0f. On the subsequent dafb4f72 and
+efb9f665 revisions, Security Analysis reports two vulnerabilities, so the
+external status is not fully green. The PVC changes did not change dependency versions; main also
+advanced through the separate automatic patch updates listed above. Detailed
+FOSSA dependency remediation remains open.
+
+## Scheduled-check caveat
+
+The read-only backup report found fresh completed backups for all 45 expected
+volumes, including the three new Nextcloud claims, and healthy backup schedules.
+Its overall exit code is still 1 because trim-daily-a/c last recorded successful
+nightly runs on December 9; their December 10 schedule timestamps have no later
+success. Both CronJobs are enabled. The December 10 trim Job objects are no
+longer in Kubernetes history. The current mail and Nextcloud encrypted mappings
+all have active and persistent discards; real trim of all new Nextcloud filesystems passed after
+migration. This does not rewrite the old CronJob success history or prove the
+next full group run. Global trim groups for unrelated applications were not
+restarted as part of this Nextcloud migration.
