@@ -68,10 +68,10 @@ spec:
               value: compute,video,utility
           resources:
             requests:
-              memory: 480Mi
+              memory: 1Gi
               cpu: "100m"
             limits:
-              memory: 2Gi
+              memory: 4Gi
               nvidia.com/gpu: 1
           volumeMounts:
             - name: plex-lib
