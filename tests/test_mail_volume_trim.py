@@ -1,0 +1,68 @@
+"""Fail closed before an online encrypted-volume change can target other data."""
+
+import copy
+import importlib.util
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+SPEC = importlib.util.spec_from_file_location(
+    "mail_volume_trim", Path(__file__).resolve().parents[1] / "tools/mail/enable_volume_trim.py"
+)
+TRIM = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(TRIM)
+
+
+class MailVolumeTrimTests(unittest.TestCase):
+    def setUp(self):
+        self.pvc = {"metadata": {"namespace": "mail", "name": "mail-encrypted"},
+                    "spec": {"volumeName": "synthetic-volume"}}
+        self.volume = {"metadata": {"name": "synthetic-volume"}, "spec": {"encrypted": True},
+                       "status": {"state": "attached", "robustness": "healthy", "lastBackup": "backup-fixture"}}
+        self.backup = {"metadata": {"name": "backup-fixture", "labels": {"backup-volume": "synthetic-volume"}},
+                       "status": {"state": "Completed"}}
+
+    def test_refuses_unrelated_or_inconsistent_volume(self):
+        for field, value in (("namespace", "other"), ("name", "mail-lh")):
+            pvc = copy.deepcopy(self.pvc)
+            pvc["metadata"][field] = value
+            with self.assertRaises(ValueError):
+                TRIM.validate(pvc, self.volume, self.backup)
+        volume = copy.deepcopy(self.volume)
+        volume["metadata"]["name"] = "different-volume"
+        with self.assertRaises(ValueError):
+            TRIM.validate(self.pvc, volume, self.backup)
+
+    def test_refuses_unhealthy_unencrypted_or_unbacked_data(self):
+        for section, field, value in (("spec", "encrypted", False),
+                                      ("status", "state", "detached"),
+                                      ("status", "robustness", "degraded")):
+            volume = copy.deepcopy(self.volume)
+            volume[section][field] = value
+            with self.assertRaises(ValueError):
+                TRIM.validate(self.pvc, volume, self.backup)
+        for state in ("InProgress", "Error"):
+            backup = copy.deepcopy(self.backup)
+            backup["status"]["state"] = state
+            with self.assertRaises(ValueError):
+                TRIM.validate(self.pvc, self.volume, backup)
+        backup = copy.deepcopy(self.backup)
+        backup["metadata"]["labels"]["backup-volume"] = "unrelated"
+        with self.assertRaises(ValueError):
+            TRIM.validate(self.pvc, self.volume, backup)
+
+    def test_refresh_uses_matching_namespaces_and_bounded_secret_stdin(self):
+        with patch.object(TRIM, "run", return_value=b"") as run:
+            TRIM.crypto("fixture-pod", "refresh", "fixture-volume", "--key-file", "-", key=b"fixture")
+            args = run.call_args.args
+            self.assertIn("--mount=/host/proc/1/ns/mnt", args)
+            self.assertIn("--ipc=/host/proc/1/ns/ipc", args)
+            self.assertIn("-i", args)
+            self.assertIn("--keyfile-size", args)
+            self.assertIn("7", args)
+            self.assertNotIn(b"fixture", args)
+            self.assertEqual(run.call_args.kwargs, {"payload": b"fixture"})
+
+
+if __name__ == "__main__":
+    unittest.main()

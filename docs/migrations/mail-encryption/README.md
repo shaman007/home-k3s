@@ -21,6 +21,9 @@ and application deletion. Existing PVCs stay declared for rollback.
 All replacements have daily backups, including the previously uncovered queue.
 The other applications and their PVCs are outside this migration.
 
+See [the trim follow-up](TRIM.md) for persistent discard activation, the first
+overnight backups and the scoped inspection/repair tool.
+
 ## Key, boot and recovery
 
 One random 512-bit passphrase per mail service is stored in OpenBao KV v2

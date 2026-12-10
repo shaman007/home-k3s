@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Enable persistent LUKS discards and verify trim on the four mail PVCs.
+
+Default mode only inspects. --enable performs online header/mapping refresh and
+trim; it requires authorization. The existing CSI Secret supplies the passphrase
+only through bounded stdin; keys never enter argv, the global environment, files
+or diagnostic output.
+"""
+
+import argparse
+import base64
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess  # nosec B404
+
+CLAIMS = ("mail-encrypted", "queue-encrypted", "rspamd-encrypted", "valkey-mail-encrypted")
+KUBECTL = shutil.which("kubectl", path=f"{Path.home()}/bin:{Path.home()}/.local/bin:/usr/bin:/bin")
+
+
+def run(*args, payload=None):
+    """Use explicit CLI arguments, suppressing potentially sensitive error output."""
+    result = subprocess.run(  # nosec B603
+        [KUBECTL, *args], input=payload, capture_output=True, timeout=120, check=False
+    )
+    if result.returncode:
+        raise RuntimeError(f"CLI operation {args[0]} failed with exit {result.returncode}; output withheld")
+    return result.stdout
+
+
+def get(kind, name, namespace):
+    """Read a single scoped Kubernetes object into the consumer."""
+    return json.loads(run("get", kind, name, "-n", namespace, "-o", "json"))
+
+
+def validate(pvc, volume, backup):
+    """Fail closed before using a key or changing a mapper outside the exact scope."""
+    meta = pvc["metadata"]
+    if meta.get("namespace") != "mail" or meta["name"] not in CLAIMS:
+        raise ValueError("Not an authorized encrypted mail claim")
+    if pvc["spec"]["volumeName"] != volume["metadata"]["name"]:
+        raise ValueError("PVC and Longhorn volume disagree")
+    if not volume["spec"].get("encrypted"):
+        raise ValueError("Refusing an unencrypted volume")
+    status = volume["status"]
+    if status.get("state") != "attached" or status.get("robustness") != "healthy":
+        raise ValueError("Volume must be attached and healthy")
+    if backup["metadata"]["name"] != status.get("lastBackup"):
+        raise ValueError("Unexpected backup identity")
+    if backup["status"].get("state") != "Completed" or backup["status"].get("error"):
+        raise ValueError("A completed backup is required")
+    if backup["metadata"].get("labels", {}).get("backup-volume") != volume["metadata"]["name"]:
+        raise ValueError("Backup belongs to another volume")
+
+
+def crypto(pod, *args, key=None):
+    """Use matching host mount/IPC namespaces and bounded key input when needed."""
+    cli = ["exec"]
+    if key is not None:
+        cli.append("-i")
+        args = (*args, "--keyfile-size", str(len(key)))
+    cli += [pod, "-n", "longhorn-system", "-c", "longhorn-csi-plugin", "--",
+            "nsenter", "--mount=/host/proc/1/ns/mnt", "--ipc=/host/proc/1/ns/ipc", "--",
+            "/sbin/cryptsetup", *args]
+    return run(*cli, payload=key)
+
+
+def trim(volume):
+    """Use the owning manager's self-PodIP API, without weakening NetworkPolicies."""
+    node = get("volumes.longhorn.io", volume, "longhorn-system")["spec"]["nodeID"]
+    managers = json.loads(run("get", "pods", "-n", "longhorn-system", "-l", "app=longhorn-manager",
+                              "--field-selector", "spec.nodeName=" + node, "-o", "json"))
+    if len(managers["items"]) != 1:
+        raise RuntimeError("Cannot identify exactly one owning Longhorn manager")
+    manager = managers["items"][0]
+    pod = manager["metadata"]["name"]
+    address = manager["status"]["podIP"]
+    if ":" in address:
+        address = "[" + address + "]"
+    run("exec", pod, "-n", "longhorn-system", "-c", "longhorn-manager", "--", "/usr/bin/curl",
+        "--fail", "--silent", "--show-error", "--max-time", "60", "--request", "POST",
+        "--header", "Content-Type: application/json", "--data", "{}",
+        "http://" + address + ":9500/v1/volumes/" + volume + "?action=trimFilesystem")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--enable", action="store_true")
+    args = parser.parse_args()
+    if not KUBECTL:
+        parser.error("kubectl is required")
+    plugins = json.loads(run("get", "pods", "-n", "longhorn-system", "-l",
+                             "app=longhorn-csi-plugin", "-o", "json"))
+    nodes = {p["spec"]["nodeName"]: p["metadata"]["name"] for p in plugins["items"]}
+    targets = []
+    for name in CLAIMS:
+        pvc = get("pvc", name, "mail")
+        volume = get("volumes.longhorn.io", pvc["spec"]["volumeName"], "longhorn-system")
+        backup = get("backups.longhorn.io", volume["status"]["lastBackup"], "longhorn-system")
+        validate(pvc, volume, backup)
+        targets.append((name, volume["metadata"]["name"], nodes[volume["spec"]["nodeID"]]))
+    key = None
+    if args.enable:
+        secret = get("secret", "mail-storage-encryption", "mail")
+        key = base64.b64decode(secret["data"]["CRYPTO_KEY_VALUE"], validate=True)
+    for claim, volume, pod in targets:
+        status = crypto(pod, "status", volume).decode()
+        device = re.search(r"^\s*device:\s+(/dev/\S+)$", status, re.MULTILINE)
+        if not device:
+            raise RuntimeError("Cannot identify the active encrypted device")
+        if args.enable:
+            crypto(pod, "--allow-discards", "--persistent", "refresh", volume, "--key-file", "-", key=key)
+            status = crypto(pod, "status", volume).decode()
+        metadata = json.loads(crypto(pod, "luksDump", "--dump-json-metadata", device.group(1)))
+        persistent = "allow-discards" in metadata.get("config", {}).get("flags", [])
+        active = bool(re.search(r"^\s*flags:.*\bdiscards\b", status, re.MULTILINE))
+        if args.enable:
+            if not (persistent and active):
+                raise RuntimeError("Discard flags were not persisted and activated")
+            trim(volume)
+        print(json.dumps({"claim": claim, "active_discards": active,
+                          "persistent_discards": persistent, "trim_performed": args.enable,
+                          "trim_succeeded": True if args.enable else None}), flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from None
+    except Exception:
+        raise SystemExit("Mail trim operation failed; sensitive output withheld") from None
