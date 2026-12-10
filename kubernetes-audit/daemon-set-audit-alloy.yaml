@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: alloy
-        image: harbor.andreybondarenko.com/dockerhub/grafana/alloy:v1.22.0
+        image: harbor.andreybondarenko.com/dockerhub/grafana/alloy:v1.22.1
         args:
         - run
         - /etc/alloy/config.alloy
@@ -91,7 +91,7 @@ spec:
         emptyDir: {}
       initContainers:
       - name: prepare-offsets-owner
-        image: harbor.andreybondarenko.com/dockerhub/grafana/alloy:v1.22.0
+        image: harbor.andreybondarenko.com/dockerhub/grafana/alloy:v1.22.1
         command:
         - /usr/bin/chown
         - -R
