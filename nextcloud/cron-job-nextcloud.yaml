@@ -65,7 +65,7 @@ spec:
           volumes:
           - name: application-code
             persistentVolumeClaim:
-              claimName: nextcloud-lh-120gi
+              claimName: nextcloud-encrypted
           - name: config-volume
             configMap:
               name: php-fpm-config

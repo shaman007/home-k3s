@@ -152,7 +152,7 @@ spec:
             sizeLimit: 1512Mi
         - name: nextcloud-lh
           persistentVolumeClaim:
-            claimName: nextcloud-lh-120gi
+            claimName: nextcloud-encrypted
         - name: alloy-config
           configMap:
             name: alloy-nextcloud-config

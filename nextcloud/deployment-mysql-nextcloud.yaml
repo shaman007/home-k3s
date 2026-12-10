@@ -133,7 +133,7 @@ spec:
             sizeLimit: 16Mi
         - name: mariadb-nextcloud-lh
           persistentVolumeClaim:
-            claimName: mariadb-nextcloud-lh
+            claimName: mariadb-nextcloud-encrypted
         - name: mysql-run
           emptyDir: {}
         - name: mysql-tmp
