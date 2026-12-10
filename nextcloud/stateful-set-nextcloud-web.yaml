@@ -258,7 +258,7 @@ spec:
             limits:
               memory: "256Mi"
         - name: alloy
-          image: harbor.andreybondarenko.com/dockerhub/grafana/alloy:v1.22.0
+          image: harbor.andreybondarenko.com/dockerhub/grafana/alloy:v1.22.1
           imagePullPolicy: IfNotPresent
           args:
             - run
