@@ -60,6 +60,15 @@ responses at 1,000 entries per page even when Renovate requests 10,000. On
 final page 34; Renovate's default 20-page limit missed both. This global setting
 belongs in the workflow environment, rather than repository `renovate.json`.
 
+`renovate.json` also limits `ghcr.io` to one concurrent request and one request
+per second using `hostRules`. On 2026-12-10, run `48587445503` exhausted GHCR's
+rate limit while paging through Immich machine-learning tags, returning HTTP 429
+and then `no-result` despite the increased page limit. Keep the exact host match
+without `hostType`, as required by Renovate's
+[request throttling options](https://docs.renovatebot.com/configuration-options/#hostrulesconcurrentrequestlimit).
+After publication, verify that a Renovate run completes the ML lookup without
+429 responses; a successful overall workflow alone does not prove this.
+
 After the configuration is published to `main` and the App credentials exist,
 dispatch the Renovate workflow. Request rebase/retry on an existing Renovate PR
 to regenerate its unsigned commit. Inspect the new commit on GitHub and confirm

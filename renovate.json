@@ -10,6 +10,13 @@
     "harbor.andreybondarenko.com/quay": "quay.io"
   },
   "platformCommit": "enabled",
+  "hostRules": [
+    {
+      "matchHost": "ghcr.io",
+      "concurrentRequestLimit": 1,
+      "maxRequestsPerSecond": 1
+    }
+  ],
   "automergeType": "pr",
   "platformAutomerge": true,
   "prHourlyLimit": 0,
