@@ -17,10 +17,11 @@ import subprocess  # nosec B404
 
 CLAIMS = ("mail-encrypted", "queue-encrypted", "rspamd-encrypted", "valkey-mail-encrypted")
 PROFILES = {
-    "mail": {"namespace": "mail", "claims": CLAIMS, "secret": "mail-storage-encryption"},
+    "mail": {"namespace": "mail", "claims": CLAIMS, "secret": "mail-storage-encryption",
+             "kv_path": "kv/mail-storage"},
     "nextcloud": {"namespace": "nextcloud",
                   "claims": ("nextcloud-encrypted", "mariadb-nextcloud-encrypted", "valkey-nextcloud-encrypted"),
-                  "secret": "nextcloud-storage-encryption"},
+                  "secret": "nextcloud-storage-encryption", "kv_path": "kv/nextcloud-storage"},
 }
 KUBECTL = shutil.which("kubectl", path=f"{Path.home()}/bin:{Path.home()}/.local/bin:/usr/bin:/bin")
 
@@ -91,9 +92,32 @@ def trim(volume):
         "http://" + address + ":9500/v1/volumes/" + volume + "?action=trimFilesystem")
 
 
+def passphrase(scope, source):
+    """Fetch only for this consumer; OpenBao mode avoids administrative K8s Secret reads."""
+    if source == "kubernetes":
+        secret = get("secret", scope["secret"], scope["namespace"])
+        return base64.b64decode(secret["data"]["CRYPTO_KEY_VALUE"], validate=True)
+    if source != "openbao":
+        raise ValueError("Unsupported key source")
+    vault = shutil.which("vault", path="/usr/local/bin:/usr/bin:/bin")
+    if not vault:
+        raise RuntimeError("vault CLI is required for OpenBao mode")
+    result = subprocess.run(  # nosec B603
+        [vault, "kv", "get", "-format=json", scope["kv_path"]],
+        capture_output=True, check=False, timeout=30,
+    )
+    if result.returncode:
+        raise RuntimeError("OpenBao read failed; verify the scoped administrative session")
+    key = json.loads(result.stdout)["data"]["data"]["passphrase"]
+    if not isinstance(key, str) or len(key) < 64:
+        raise ValueError("Unexpected storage passphrase format")
+    return key.encode()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--application", choices=tuple(PROFILES), default="mail")
+    parser.add_argument("--key-source", choices=("kubernetes", "openbao"), default="kubernetes")
     parser.add_argument("--enable", action="store_true")
     args = parser.parse_args()
     if not KUBECTL:
@@ -111,8 +135,7 @@ def main():
         targets.append((name, volume["metadata"]["name"], nodes[volume["spec"]["nodeID"]]))
     key = None
     if args.enable:
-        secret = get("secret", scope["secret"], scope["namespace"])
-        key = base64.b64decode(secret["data"]["CRYPTO_KEY_VALUE"], validate=True)
+        key = passphrase(scope, args.key_source)
     for claim, volume, pod in targets:
         status = crypto(pod, "status", volume).decode()
         device = re.search(r"^\s*device:\s+(/dev/\S+)$", status, re.MULTILINE)

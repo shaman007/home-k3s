@@ -557,6 +557,24 @@ class AlloyPipelineTests(unittest.TestCase):
                                 changed["objectRef"][field] = "other"
                                 events.append(changed)
                                 boundary_ids.add(changed["auditID"])
+                        # New encrypted Nextcloud target: allow only successful ESO reads.
+                        storage_read = event("expected-nextcloud-storage", namespace="nextcloud",
+                                             name="nextcloud-storage-encryption")
+                        storage_read["user"]["username"] = (
+                            "system:serviceaccount:external-secrets:external-secrets"
+                        )
+                        events.append(storage_read)
+                        for suffix, code, actor in [
+                            ("missing", 404, storage_read["user"]["username"]),
+                            ("denied", 403, storage_read["user"]["username"]),
+                            ("admin", 200, "admin"),
+                        ]:
+                            changed = json.loads(json.dumps(storage_read))
+                            changed["auditID"] = "nextcloud-storage-" + suffix
+                            changed["responseStatus"]["code"] = code
+                            changed["user"]["username"] = actor
+                            events.append(changed)
+                            boundary_ids.add(changed["auditID"])
                         unknown = event(
                             "eso-unknown-secret", namespace="monitoring", name="unreviewed-secret"
                         )

@@ -72,6 +72,19 @@ class MailVolumeTrimTests(unittest.TestCase):
             self.assertNotIn(b"fixture", args)
             self.assertEqual(run.call_args.kwargs, {"payload": b"fixture"})
 
+    def test_openbao_source_uses_only_selected_kv_path(self):
+        from types import SimpleNamespace
+        payload = b'{"data":{"data":{"passphrase":"' + b"a" * 128 + b'"}}}'
+        with patch.object(TRIM, "get", side_effect=AssertionError("No Kubernetes Secret read")), \
+             patch.object(TRIM.shutil, "which", return_value="/usr/bin/vault"), \
+             patch.object(TRIM.subprocess, "run", return_value=SimpleNamespace(
+                 returncode=0, stdout=payload)) as command:
+            key = TRIM.passphrase(TRIM.PROFILES["nextcloud"], "openbao")
+            self.assertEqual(key, b"a" * 128)
+            self.assertIn("kv/nextcloud-storage", command.call_args.args[0])
+            self.assertNotIn("kv/mail-storage", command.call_args.args[0])
+            self.assertNotIn(key, command.call_args.args[0])
+
 
 if __name__ == "__main__":
     unittest.main()
