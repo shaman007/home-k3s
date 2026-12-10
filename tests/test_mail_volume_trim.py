@@ -33,6 +33,15 @@ class MailVolumeTrimTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             TRIM.validate(self.pvc, volume, self.backup)
 
+    def test_nextcloud_profile_cannot_change_mail_or_an_unrelated_namespace(self):
+        pvc = copy.deepcopy(self.pvc)
+        pvc["metadata"] = {"name": "nextcloud-encrypted", "namespace": "nextcloud"}
+        TRIM.validate(pvc, self.volume, self.backup, "nextcloud")
+        with self.assertRaises(ValueError):
+            TRIM.validate(pvc, self.volume, self.backup, "mail")
+        with self.assertRaises(ValueError):
+            TRIM.validate(self.pvc, self.volume, self.backup, "nextcloud")
+
     def test_refuses_unhealthy_unencrypted_or_unbacked_data(self):
         for section, field, value in (("spec", "encrypted", False),
                                       ("status", "state", "detached"),

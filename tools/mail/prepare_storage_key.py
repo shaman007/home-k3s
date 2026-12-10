@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create the mail volume key once and export it for owner-managed GPG recovery.
+"""Create an application volume key once and export it for owner-managed GPG recovery.
 
 Run with bao-desktop admin -- python3 ... . Credentials stay in the existing
 OpenBao token helper. No secret is passed in argv or printed, including errors.
@@ -14,6 +14,7 @@ import shutil
 import subprocess  # nosec B404
 
 KV_PATH = "kv/mail-storage"
+KV_PATHS = {"mail": KV_PATH, "nextcloud": "kv/nextcloud-storage"}
 
 
 def vault(*args, payload=None):
@@ -28,18 +29,18 @@ def vault(*args, payload=None):
     return result
 
 
-def read_key():
+def read_key(kv_path=KV_PATH):
     """Distinguish a missing key from denied access; never replace an existing key."""
-    result = vault("kv", "get", "-format=json", KV_PATH)
+    result = vault("kv", "get", "-format=json", kv_path)
     if result.returncode:
         if result.returncode == 2 and b"No value found at" in result.stderr:
             return None
-        raise RuntimeError("Cannot read mail storage key; CLI output withheld")
+        raise RuntimeError("Cannot read application storage key; CLI output withheld")
     data = json.loads(result.stdout)["data"]["data"]
     if set(data) != {"passphrase"} or not isinstance(data["passphrase"], str):
-        raise RuntimeError("Unexpected mail storage key schema")
+        raise RuntimeError("Unexpected application storage key schema")
     if len(data["passphrase"]) < 64:
-        raise RuntimeError("Mail storage passphrase is unexpectedly short")
+        raise RuntimeError("Application storage passphrase is unexpectedly short")
     return data
 
 
@@ -62,9 +63,9 @@ def export_new(path, data):
         raise RuntimeError("Recovery export read-back failed")
 
 
-def prepare(path, create=False):
+def prepare(path, create=False, kv_path=KV_PATH):
     """Preserve the recoverable key before CAS-protected initialization."""
-    data = read_key()
+    data = read_key(kv_path)
     new = data is None
     if new and not create:
         raise RuntimeError("Key does not exist; initialization requires --create")
@@ -72,25 +73,26 @@ def prepare(path, create=False):
         data = {"passphrase": secrets.token_hex(64)}
     export_new(path, data)
     if new:
-        result = vault("kv", "put", "-cas=0", "-format=json", KV_PATH, "-",
+        result = vault("kv", "put", "-cas=0", "-format=json", kv_path, "-",
                        payload=json.dumps(data).encode())
         if result.returncode:
             raise RuntimeError("Key creation failed; export retained; do not use it until reconciled")
-    if read_key() != data:
+    if read_key(kv_path) != data:
         raise RuntimeError("OpenBao read-back mismatch; export retained for investigation")
-    print("Mail storage key and owner-only recovery export verified; no secret printed")
+    print("Application storage key and owner-only recovery export verified; no secret printed")
 
 
 def main():
     """Require an explicit path and separate initialization intent."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--application", choices=tuple(KV_PATHS), default="mail")
     parser.add_argument("--export", required=True, help="Absolute new plaintext JSON recovery file")
     parser.add_argument("--create", action="store_true", help="Initialize only if the KV path never existed")
     args = parser.parse_args()
     try:
-        prepare(args.export, args.create)
+        prepare(args.export, args.create, KV_PATHS[args.application])
     except (RuntimeError, ValueError, OSError, KeyError, subprocess.SubprocessError):
-        parser.exit(1, "Mail key operation failed; details withheld. Check auth, path and existing KV metadata.\n")
+        parser.exit(1, "Storage key operation failed; details withheld. Check auth, path and existing KV metadata.\n")
 
 
 if __name__ == "__main__":

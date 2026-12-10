@@ -432,7 +432,7 @@ spec:
     secrets: "50"
     configmaps: "50"
     persistentvolumeclaims: "6"
-    requests.storage: 220Gi
+    requests.storage: 450Gi
 ---
 apiVersion: v1
 kind: ResourceQuota

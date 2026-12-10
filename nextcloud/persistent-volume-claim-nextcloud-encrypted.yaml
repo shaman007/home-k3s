@@ -1,0 +1,25 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  namespace: nextcloud
+  name: nextcloud-encrypted
+  labels:
+    storage.k8s.io/name: longhorn
+    app.kubernetes.io/instance: nextcloud
+    app.kubernetes.io/name: nextcloud
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: argoCD
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/backup-daily-retain31-c: enabled
+    recurring-job.longhorn.io/trim-daily-a: enabled
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: longhorn-encrypted-nextcloud
+  resources:
+    requests:
+      storage: 200Gi

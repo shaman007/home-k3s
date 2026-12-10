@@ -1,0 +1,26 @@
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-encrypted-nextcloud
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  encrypted: 'true'
+  dataEngine: v1
+  numberOfReplicas: '2'
+  staleReplicaTimeout: '30'
+  fsType: ext4
+  dataLocality: best-effort
+  disableRevisionCounter: 'true'
+  unmapMarkSnapChainRemoved: ignored
+  backupTargetName: default
+  recurringJobSelector: '[{"name":"trim-daily-a","isGroup":false}]'
+  csi.storage.k8s.io/node-stage-secret-name: nextcloud-storage-encryption
+  csi.storage.k8s.io/node-stage-secret-namespace: nextcloud
+  csi.storage.k8s.io/node-publish-secret-name: nextcloud-storage-encryption
+  csi.storage.k8s.io/node-publish-secret-namespace: nextcloud
+  csi.storage.k8s.io/node-expand-secret-name: nextcloud-storage-encryption
+  csi.storage.k8s.io/node-expand-secret-namespace: nextcloud

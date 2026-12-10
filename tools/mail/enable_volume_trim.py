@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enable persistent LUKS discards and verify trim on the four mail PVCs.
+"""Enable persistent LUKS discards and verify trim on the selected application PVCs.
 
 Default mode only inspects. --enable performs online header/mapping refresh and
 trim; it requires authorization. The existing CSI Secret supplies the passphrase
@@ -16,6 +16,12 @@ import shutil
 import subprocess  # nosec B404
 
 CLAIMS = ("mail-encrypted", "queue-encrypted", "rspamd-encrypted", "valkey-mail-encrypted")
+PROFILES = {
+    "mail": {"namespace": "mail", "claims": CLAIMS, "secret": "mail-storage-encryption"},
+    "nextcloud": {"namespace": "nextcloud",
+                  "claims": ("nextcloud-encrypted", "mariadb-nextcloud-encrypted", "valkey-nextcloud-encrypted"),
+                  "secret": "nextcloud-storage-encryption"},
+}
 KUBECTL = shutil.which("kubectl", path=f"{Path.home()}/bin:{Path.home()}/.local/bin:/usr/bin:/bin")
 
 
@@ -34,11 +40,12 @@ def get(kind, name, namespace):
     return json.loads(run("get", kind, name, "-n", namespace, "-o", "json"))
 
 
-def validate(pvc, volume, backup):
+def validate(pvc, volume, backup, profile="mail"):
     """Fail closed before using a key or changing a mapper outside the exact scope."""
+    scope = PROFILES[profile]
     meta = pvc["metadata"]
-    if meta.get("namespace") != "mail" or meta["name"] not in CLAIMS:
-        raise ValueError("Not an authorized encrypted mail claim")
+    if meta.get("namespace") != scope["namespace"] or meta["name"] not in scope["claims"]:
+        raise ValueError("Not an authorized encrypted application claim")
     if pvc["spec"]["volumeName"] != volume["metadata"]["name"]:
         raise ValueError("PVC and Longhorn volume disagree")
     if not volume["spec"].get("encrypted"):
@@ -86,6 +93,7 @@ def trim(volume):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--application", choices=tuple(PROFILES), default="mail")
     parser.add_argument("--enable", action="store_true")
     args = parser.parse_args()
     if not KUBECTL:
@@ -93,16 +101,17 @@ def main():
     plugins = json.loads(run("get", "pods", "-n", "longhorn-system", "-l",
                              "app=longhorn-csi-plugin", "-o", "json"))
     nodes = {p["spec"]["nodeName"]: p["metadata"]["name"] for p in plugins["items"]}
+    scope = PROFILES[args.application]
     targets = []
-    for name in CLAIMS:
-        pvc = get("pvc", name, "mail")
+    for name in scope["claims"]:
+        pvc = get("pvc", name, scope["namespace"])
         volume = get("volumes.longhorn.io", pvc["spec"]["volumeName"], "longhorn-system")
         backup = get("backups.longhorn.io", volume["status"]["lastBackup"], "longhorn-system")
-        validate(pvc, volume, backup)
+        validate(pvc, volume, backup, args.application)
         targets.append((name, volume["metadata"]["name"], nodes[volume["spec"]["nodeID"]]))
     key = None
     if args.enable:
-        secret = get("secret", "mail-storage-encryption", "mail")
+        secret = get("secret", scope["secret"], scope["namespace"])
         key = base64.b64decode(secret["data"]["CRYPTO_KEY_VALUE"], validate=True)
     for claim, volume, pod in targets:
         status = crypto(pod, "status", volume).decode()
@@ -130,4 +139,4 @@ if __name__ == "__main__":
     except RuntimeError as error:
         raise SystemExit(str(error)) from None
     except Exception:
-        raise SystemExit("Mail trim operation failed; sensitive output withheld") from None
+        raise SystemExit("Application trim operation failed; sensitive output withheld") from None

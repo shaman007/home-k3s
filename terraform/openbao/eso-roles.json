@@ -339,5 +339,16 @@
     "paths": [
       "unifi"
     ]
+  },
+  "external-secrets-nextcloud-storage": {
+    "service_accounts": [
+      "vault-auth"
+    ],
+    "namespaces": [
+      "nextcloud"
+    ],
+    "paths": [
+      "nextcloud-storage"
+    ]
   }
 }

@@ -16,6 +16,18 @@ SPEC.loader.exec_module(KEY)
 
 
 class MailStorageKeyTests(unittest.TestCase):
+    def test_nextcloud_initialization_is_scoped_to_its_own_kv_path(self):
+        from types import SimpleNamespace
+        data = {"passphrase": "a" * 128}
+        with patch.object(KEY, "read_key", side_effect=[None, data]) as read, \
+             patch.object(KEY.secrets, "token_hex", return_value=data["passphrase"]), \
+             patch.object(KEY, "export_new"), \
+             patch.object(KEY, "vault", return_value=SimpleNamespace(returncode=0)) as vault:
+            KEY.prepare("/not-used", create=True, kv_path=KEY.KV_PATHS["nextcloud"])
+            self.assertIn("kv/nextcloud-storage", vault.call_args.args)
+            self.assertNotIn("kv/mail-storage", vault.call_args.args)
+            self.assertEqual(read.call_args.args, ("kv/nextcloud-storage",))
+
     def test_existing_export_and_symlink_are_never_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "existing"

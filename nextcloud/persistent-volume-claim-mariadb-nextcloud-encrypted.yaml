@@ -1,0 +1,22 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mariadb-nextcloud-encrypted
+  namespace: nextcloud
+  labels:
+    app: mysql-nextcloud
+    tier: mysql
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/backup-daily-retain31-b: enabled
+    recurring-job.longhorn.io/trim-daily-a: enabled
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: longhorn-encrypted-nextcloud
+  resources:
+    requests:
+      storage: 5Gi
