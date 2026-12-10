@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: valkey
-        image: harbor.andreybondarenko.com/dockerhub/valkey/valkey:9@sha256:c123e3715db63d06d4ad6964884037aa0d5d4d703939b9929954112889708e1d
+        image: harbor.andreybondarenko.com/dockerhub/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
         args:
         - --appendonly
         - 'yes'
