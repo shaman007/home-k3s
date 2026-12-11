@@ -40,7 +40,7 @@ spec:
       priorityClassName: homelab-essential
       initContainers:
         - name: prepare-permissions
-          image: harbor.andreybondarenko.com/github/bitwarden/lite:2026.11.0@sha256:89c1844364fa6fe09e145e73b035c0e01d6194d317fb10853e30bc672a4648fb
+          image: harbor.andreybondarenko.com/github/bitwarden/lite:2026.11.3@sha256:c59e637eef80bcafd431afa258114eea8abd61cf321e5733d8fe9eb18a85f409
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -154,7 +154,7 @@ spec:
                 secretKeyRef:
                   name: yubico-secret-key
                   key: secret-key
-          image: harbor.andreybondarenko.com/github/bitwarden/lite:2026.11.0@sha256:89c1844364fa6fe09e145e73b035c0e01d6194d317fb10853e30bc672a4648fb
+          image: harbor.andreybondarenko.com/github/bitwarden/lite:2026.11.3@sha256:c59e637eef80bcafd431afa258114eea8abd61cf321e5733d8fe9eb18a85f409
           imagePullPolicy: IfNotPresent
           name: bitwarden
           ports:
