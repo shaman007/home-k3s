@@ -126,7 +126,9 @@ unexpected probe OOM were never silenced.
 
 ## Retained data and rollback
 
-The four old PVCs and their plaintext backups are retained. They became stale
-once mail resumed on the encrypted copies. Do not blindly switch back: first
-stop writers and reconcile messages, queue and mutable filtering state. Deletion
-or physical sanitization of old plaintext data is a separate authorized task.
+On 2026-12-11, the owner explicitly authorized deletion of the four unused old
+plaintext PVCs, PVs and Longhorn volumes. Their existing backups were retained.
+The encrypted replacements were healthy and each had three completed backups
+before retirement. The old backups are stale after cutover: recovery requires
+a restore followed by reconciliation of messages, queue and filtering state.
+Longhorn volume deletion is not proof of physical media sanitization.

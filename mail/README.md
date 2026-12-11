@@ -59,10 +59,10 @@ already deleted messages cannot be restored from the live queue.
 
 Rspamd stores learned and operational Redis-protocol data in the
 `valkey.mail.svc.cluster.local:6379` service. The Valkey StatefulSet and its
-dedicated `valkey-mail-lh` PVC are defined in:
+dedicated `valkey-mail-encrypted` PVC are defined in:
 
 * `mail/stateful-set-valkey.yaml`
-* `mail/persistent-volume-claim-valkey-mail-lh.yaml`
+* `mail/persistent-volume-claim-valkey-mail-encrypted.yaml`
 
 Unlike the cache and queue cutovers, the Rspamd dataset was preserved when the
 old Redis instance was replaced. Valkey runs with AOF enabled and an RDB save

@@ -78,6 +78,30 @@ These exceptions stop matching when a volume attaches or a binding changes, so
 normal trim coverage resumes. Removing labels without these exceptions lets the
 coverage guard restore them.
 
+On 2026-12-11, the owner authorized retiring the seven unused plaintext mail
+and Nextcloud PVCs after their encrypted replacements were verified healthy,
+with completed backups. The old PVCs, PVs and Longhorn volumes were deleted;
+existing Backup and BackupVolume resources were preserved. Exact temporary trim
+exceptions installed during diagnosis were removed after retirement. Both
+`trim-daily-a` and `trim-daily-c` repair Jobs completed. The daytime `a` run
+needed the existing one-off OONI mount window; OONI normally detaches between
+scheduled runs, and its normal schedule was not changed.
+
+Until the deleted PVC manifests are published, `mail` temporarily excludes only
+`persistent-volume-claim-{mail-lh,queue-lh,rspamd-local,valkey-mail-lh}.yaml`,
+and `nextcloud` excludes only
+`persistent-volume-claim-{mariadb-nextcloud-lh,nextcloud-lh-120gi}.yaml` through
+`spec.source.directory.exclude`. The root `argocd-applications` Application
+protects only `/spec/source/directory/exclude` on these two named children, with
+`RespectIgnoreDifferences=true`. All Applications retain automated reconciliation.
+After publication, verify the old manifests are absent at the reconciled Git
+revision, remove these two child `exclude` fields, then remove the root field
+protections and its added sync option. The root originally had no ignore rules
+or sync options. Earlier, unrelated Longhorn guard protections remain unchanged.
+The old Nextcloud Valkey StatefulSet remains at replicas 0; scaling that obsolete
+template would recreate its old claim and is not a rollback procedure. Restore
+and reconcile data from a retained backup instead.
+
 During the authorized 2026-11-21 live repair, `longhorn-custom` and
 `mastodon-custom` kept automated self-healing, with temporary `ignoreDifferences`
 entries limited to `/data/guard.py` on `longhorn-system/trim-coverage-guard` and

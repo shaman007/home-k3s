@@ -144,9 +144,12 @@ move, and real encrypted backup restores. A whole-node reboot and a full OpenBao
 disaster-recovery restore were not performed. The owner still handles GPG
 protection and Git synchronization of the two plaintext emergency-export files.
 
-Original plaintext PVCs and old backups are deliberately retained for rollback.
-They are stale after new writes: do not switch back blindly or delete/sanitize
-them without an explicit retirement decision.
+On 2026-12-11, the owner explicitly authorized retiring the three unused original
+plaintext PVCs, PVs and Longhorn volumes. Existing backups were preserved. All
+three encrypted replacements were healthy with three completed backups each.
+Recovery from the stale source backups requires a restore and reconciliation;
+the original live volumes are no longer available. Longhorn deletion does not
+prove physical media sanitization.
 
 ## Controller recovery and concurrent patch updates
 
