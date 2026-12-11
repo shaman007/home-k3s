@@ -98,7 +98,7 @@ spec:
               mountPath: /opt/gateway
               readOnly: true
         - name: wireguard-gateway
-          image: harbor.andreybondarenko.com/dockerhub/linuxserver/wireguard@sha256:46c207bbe7dfaec357eba677f9a636df0f0619a692323a88ba077f803328235c
+          image: harbor.andreybondarenko.com/dockerhub/linuxserver/wireguard@sha256:cec2e8d6ea0502079f8f175e5bfe07f4d89511cd036a3536fe2a5e3d117df4cb
           command:
           - /bin/sh
           - /opt/gateway/gateway.sh
