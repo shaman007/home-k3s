@@ -21,8 +21,11 @@ patch permission to individual metadata labels; keep this service account limite
 to this workload. API or permission failures fail the Job visibly.
 
 The platform health report separately checks every PVC. Filesystem PVCs in the
-`longhorn` StorageClass are checked against actual Longhorn volume labels and
-live trim job definitions. Empty inventory, missing volumes, and missing
+`longhorn`, `longhorn-encrypted-mail` and `longhorn-encrypted-nextcloud`
+StorageClasses are checked against actual Longhorn volume labels and
+live trim job definitions. Encrypted classes require the same enabled trim
+assignment; their name alone does not establish coverage or working discard.
+Empty inventory, missing volumes, and missing
 assignments fail. Other StorageClasses and raw block PVCs also fail with an
 explicit-review message rather than silently disappearing from coverage. Approved
 unsupported PVCs remain visible with a separate `pvc_trim_unsupported` metric
@@ -87,17 +90,22 @@ exceptions installed during diagnosis were removed after retirement. Both
 needed the existing one-off OONI mount window; OONI normally detaches between
 scheduled runs, and its normal schedule was not changed.
 
-Until the deleted PVC manifests are published, `mail` temporarily excludes only
-`persistent-volume-claim-{mail-lh,queue-lh,rspamd-local,valkey-mail-lh}.yaml`,
-and `nextcloud` excludes only
-`persistent-volume-claim-{mariadb-nextcloud-lh,nextcloud-lh-120gi}.yaml` through
-`spec.source.directory.exclude`. The root `argocd-applications` Application
-protects only `/spec/source/directory/exclude` on these two named children, with
-`RespectIgnoreDifferences=true`. All Applications retain automated reconciliation.
-After publication, verify the old manifests are absent at the reconciled Git
-revision, remove these two child `exclude` fields, then remove the root field
-protections and its added sync option. The root originally had no ignore rules
-or sync options. Earlier, unrelated Longhorn guard protections remain unchanged.
+Publication at `a6165b7a34dc62bfc73051aa68028f6d5506339a` was verified on
+`mail` and `nextcloud`, both Synced/Healthy. Their temporary retired-manifest
+exclusions and the corresponding root field protections were then removed.
+
+The 2026-12-11 encrypted StorageClass report fix was also applied live and
+verified by a full report refresh without sending email: coverage is 70/70,
+including all seven encrypted PVCs, and Prometheus reports coverage status 1.
+Until this newer fix is published, `platform-health` temporarily ignores only
+`/data/platform-health-report.py` on `monitoring/platform-health-report-scripts`,
+in addition to its existing report output exceptions. The root
+`argocd-applications` protects only `/spec/ignoreDifferences` on that named
+child, retaining `RespectIgnoreDifferences=true`; all automated reconciliation
+remains enabled. After publishing and verifying the deployed script, remove the
+new child script exception, the root protection and the added root sync option.
+Keep pre-existing child report output exceptions and unrelated protections.
+
 The old Nextcloud Valkey StatefulSet remains at replicas 0; scaling that obsolete
 template would recreate its old claim and is not a rollback procedure. Restore
 and reconcile data from a retained backup instead.

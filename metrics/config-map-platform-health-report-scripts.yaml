@@ -336,6 +336,11 @@ data:
                 and volume.get("status", {}).get("state") == "detached")
 
 
+    LONGHORN_TRIM_STORAGE_CLASSES = {
+        "longhorn", "longhorn-encrypted-mail", "longhorn-encrypted-nextcloud",
+    }
+
+
     def pvc_trim_coverage_check(pvcs, volumes, recurring):
         """Check every PVC; unsupported storage must remain visible for explicit review."""
         jobs = [j for j in recurring if j.get("spec", {}).get("task") == "filesystem-trim"
@@ -355,7 +360,8 @@ data:
                                 "value": 1, "value_name": "pvc_trim_unsupported",
                                 "message": exception["reason"]})
                 continue
-            if spec.get("storageClassName") != "longhorn" or spec.get("volumeMode", "Filesystem") != "Filesystem":
+            if (spec.get("storageClassName") not in LONGHORN_TRIM_STORAGE_CLASSES
+                    or spec.get("volumeMode", "Filesystem") != "Filesystem"):
                 detail = {"namespace": meta.get("namespace", "-"), "item": meta["name"],
                           "value": 0, "value_name": "pvc_trim_covered",
                           "message": "No configured filesystem-trim mechanism for storage class "

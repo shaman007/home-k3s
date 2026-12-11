@@ -67,6 +67,26 @@ class TrimCoverageTest(unittest.TestCase):
         self.job["metadata"]["deletionTimestamp"] = "now"
         self.assertFalse(self.check()["passed"])
 
+    def test_encrypted_classes_require_real_trim_assignment(self):
+        """Encrypted filesystem PVCs need a live volume and enabled trim job too."""
+        for storage in ("longhorn-encrypted-mail", "longhorn-encrypted-nextcloud"):
+            with self.subTest(storage=storage):
+                self.pvc["spec"]["storageClassName"] = storage
+                self.volume["metadata"]["labels"] = {
+                    "recurring-job.longhorn.io/trim-daily-a": "enabled",
+                }
+                self.assertTrue(self.check()["passed"])
+                self.assertFalse(self.check(volumes=[])["passed"])
+                self.assertFalse(self.check(jobs=[])["passed"])
+                self.volume["metadata"]["labels"].clear()
+                self.assertFalse(self.check()["passed"])
+                self.volume["metadata"]["labels"]["recurring-job.longhorn.io/trim-daily-a"] = "enabled"
+                self.pvc["spec"]["volumeMode"] = "Block"
+                self.assertFalse(self.check()["passed"])
+                del self.pvc["spec"]["volumeMode"]
+        self.pvc["spec"]["storageClassName"] = "longhorn-encrypted-unreviewed"
+        self.assertFalse(self.check()["passed"])
+
     def test_group_and_disabled_labels(self):
         """Verify group and disabled labels."""
         labels = self.volume["metadata"]["labels"]

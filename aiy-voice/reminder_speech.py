@@ -93,7 +93,8 @@ async def synthesize(http, key, text, ledger, *, variation=None):
                     if variation is None and words(transcript) != words(text):
                         raise ValueError("Generated reminder did not match requested text")
                     encoded = base64.b64encode(audio).decode("ascii")
-                    if variation is not None:
-                        return {"audio": encoded, "text": transcript}
-                    return encoded
+                    return (
+                        {"audio": encoded, "text": transcript}
+                        if variation is not None else encoded
+                    )
     raise ValueError("Reminder speech connection ended prematurely")
