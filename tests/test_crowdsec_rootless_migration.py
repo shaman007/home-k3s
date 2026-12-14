@@ -12,6 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 class CrowdSecRootlessMigrationTest(unittest.TestCase):
     """Require the migration and runtime to share the persistent CrowdSec database."""
 
+    def test_database_init_uses_runtime_image(self):
+        """Keep the migration helper and runtime on the same pinned build."""
+        values = yaml.safe_load((ROOT / "crowdsec/values.yaml").read_text())
+        image = values["image"]
+        migration = next(
+            c for c in values["lapi"]["extraInitContainers"]
+            if c["name"] == "prepare-rootless-database"
+        )
+        self.assertEqual(f"{image['repository']}:{image['tag']}", migration["image"])
+
     def test_migration_and_runtime_share_the_same_persistent_database(self):
         """Verify migration and runtime share the same persistent database."""
         values = yaml.safe_load((ROOT / "crowdsec/values.yaml").read_text())

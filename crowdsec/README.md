@@ -1,5 +1,16 @@
 # Rootless CrowdSec
 
+## Image rollback on 2026-12-14
+
+Build `2026-12-14-024304` failed at `ln -s /etc/crowdsec_data /etc/crowdsec`
+with permission denied. Keep all four roles on `2026-12-07-022908` until a
+replacement passes the chart startup path as UID 1000 with a populated config
+volume. Verify agent registration, authenticated LAPI requests and both metrics
+endpoints before merging image updates. Renovate still proposes updates for
+manual review. Keep the existing rootless database and PVCs.
+
+## Original migration
+
 Prepared 2026-11-03 for chart 0.24.2 / CrowdSec v1.8.1. Agent, LAPI, registration
 init and database-preparation init use UID/GID 1000, runAsNonRoot=true, no Linux
 capabilities, no privilege escalation and RuntimeDefault seccomp. There is no

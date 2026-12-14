@@ -356,15 +356,23 @@ the dup to the internal manager connection `10.42.1.14 -> 10.42.1.240:8501`.
 This supports benign mount-check startup; the exact sensor attribution defect
 is not established, and parent close tracking did not cover fd 33.
 
-`longhorn_reviewed_preexec_stdin` excludes only successful `dup3` to stdin
-from oldfd 33, IPv4/TCP server-side attribution with those exact endpoint IPs and
-server port, the exact reviewed Pod, container name, image/tag, UID 0, both
+On 2026-12-14 at 14:24:05 UTC, child 170783 in the same container duplicated
+oldfd 37 to stdout and stderr at ages 80,691 and 82,354 ns. Both endpoints
+belonged to Longhorn instance managers. Within 0.28 ms the child executed
+`/usr/bin/umount`, opened a `kubelet-detect-safe-umount` file and exited
+within 11 ms.
+
+`longhorn_reviewed_preexec_stdio` requires a successful IPv4/TCP `dup3` with
+matching result and destination descriptor. It covers two observed cases.
+
+* Server side, oldfd 33 to stdin, `10.42.1.14 -> 10.42.1.240:8501`.
+* Client side, oldfd 37 to stdout or stderr, `10.42.1.240 -> 10.42.2.234:11583`.
+
+Both require the exact reviewed Pod, container name, image/tag, UID 0, both
 process/parent names `longhorn-instan`, executable
 `/usr/local/bin/longhorn-instance-manager`, and process age greater than zero
-and less than 1 ms. It does not require the ephemeral client port. Stdout/stderr,
-other descriptors/endpoints/Pods/images/processes, failed calls and older
-processes remain eligible for the Warning. The matching event still falls
-through to the existing Notice lifecycle rule in Loki.
+and less than 1 ms. The ephemeral client port can vary. The Notice lifecycle
+rule still records these events in Loki.
 
 The predicate matches the observed pre-exec shape; Falco cannot require a future
 `execve` or correlate the parent's earlier `/dev/null` open in this stateless

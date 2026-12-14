@@ -199,6 +199,12 @@
       ]
     },
     {
+      "description": "Require a rootless LAPI startup check before merging CrowdSec image updates",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["harbor.andreybondarenko.com/library/crowdsec-rootless"],
+      "automerge": false
+    },
+    {
       "description": "Require review for Argo CD minor and major upgrades",
       "matchManagers": [
         "kustomize"

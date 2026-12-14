@@ -160,7 +160,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertEqual(
             (
                 'and container.id != "runtime" and not '
-                "(metallb_reviewed_preexec_stdin or longhorn_reviewed_preexec_stdin)"
+                "(metallb_reviewed_preexec_stdin or longhorn_reviewed_preexec_stdio)"
             ),
             " ".join(redirect["condition"].split()),
         )
@@ -234,7 +234,7 @@ class FalcoRuntimeTest(unittest.TestCase):
             {
                 "reviewed_go_preexec_stdin_setup",
                 "metallb_reviewed_preexec_stdin",
-                "longhorn_reviewed_preexec_stdin",
+                "longhorn_reviewed_preexec_stdio",
             },
             set(macros),
         )
@@ -347,18 +347,30 @@ class FalcoRuntimeTest(unittest.TestCase):
         def excluded(candidate):
             return any(reviewed_macro_matches(macros, name, candidate) for name in (
                 "metallb_reviewed_preexec_stdin",
-                "longhorn_reviewed_preexec_stdin"))
-        self.assertTrue(excluded(event))
-        for field, original in event.items():
-            changed = (not original if isinstance(original, bool) else
-                       original + 1 if isinstance(original, int) else "other")
-            if field == "proc.duration":
-                changed = 1000000
-            with self.subTest(field=field):
-                self.assertFalse(excluded(dict(event, **{field: changed})))
-                incomplete = event.copy()
-                incomplete.pop(field)
-                self.assertFalse(excluded(incomplete))
+                "longhorn_reviewed_preexec_stdio"))
+        # Both redirects preceded the same umount mount check on 2026-12-14.
+        output = {
+            "evt.rawarg.oldfd": 37, "fd.is_server": False,
+            "fd.cip": "10.42.1.240", "fd.sip": "10.42.2.234", "fd.sport": 11583,
+        }
+        cases = [event] + [
+            {**event, **output, "evt.rawres": fd, "fd.num": fd, "proc.duration": age}
+            for fd, age in ((1, 80691), (2, 82354))
+        ]
+        for case in cases:
+            self.assertTrue(excluded(case))
+            for field, original in case.items():
+                changed = (not original if isinstance(original, bool) else
+                           original + 1 if isinstance(original, int) else "other")
+                if field == "proc.duration":
+                    changed = 1000000
+                with self.subTest(field=field, fd=case["fd.num"]):
+                    self.assertFalse(excluded({**case, field: changed}))
+                    incomplete = case.copy()
+                    incomplete.pop(field)
+                    self.assertFalse(excluded(incomplete))
+            for fd in {0, 1, 2, 3} - ({0} if case is event else {1, 2}):
+                self.assertFalse(excluded({**case, "evt.rawres": fd, "fd.num": fd}))
         for field, candidates in {
             "fd.num": [1, 2], "evt.type": ["dup", "dup2"],
             "evt.rawarg.oldfd": [61, 144],
