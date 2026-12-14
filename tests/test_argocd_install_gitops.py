@@ -2,8 +2,8 @@
 
 import json
 from pathlib import Path
+import re
 import unittest
-from urllib.parse import parse_qs
 
 import yaml
 
@@ -21,35 +21,30 @@ class ArgoCdInstallGitopsTest(unittest.TestCase):
         manifest = yaml.safe_load(KUSTOMIZATION.read_text(encoding="utf-8"))
 
         self.assertEqual(manifest["namespace"], "argocd")
-        self.assertTrue(
-            any(
-                self._is_version_pinned_upstream_install(resource)
-                for resource in manifest["resources"]
-            ),
-            "Argo CD upstream install resource must be pinned to a release version",
-        )
+        prefix = "https://raw.githubusercontent.com/argoproj/argo-cd/"
+        bundles = [url for url in manifest["resources"] if url.startswith(prefix)]
+        self.assertEqual(len(bundles), 1)
+        self.assertRegex(bundles[0], re.escape(prefix) + r"v\d+\.\d+\.\d+/manifests/install\.yaml$")
 
-    @staticmethod
-    def _is_version_pinned_upstream_install(resource):
-        prefix = "github.com/argoproj/argo-cd//manifests/cluster-install?"
-        if not resource.startswith(prefix):
-            return False
-
-        refs = parse_qs(resource.removeprefix(prefix)).get("ref", [])
-        if len(refs) != 1 or not refs[0].startswith("v"):
-            return False
-        version = refs[0][1:]
-        return len(version.split(".")) == 3 and all(part.isdigit() for part in version.split("."))
-
-    def test_pin_check_allows_fetch_options_but_rejects_unpinned_refs(self):
-        """Verify pin check allows fetch options but rejects unpinned refs."""
-        prefix = "github.com/argoproj/argo-cd//manifests/cluster-install?"
-        self.assertTrue(
-            self._is_version_pinned_upstream_install(prefix + "ref=v3.5.7&timeout=120s")
-        )
-        for query in ["ref=main&timeout=120s", "timeout=120s", "ref=v3.5", "ref=v3.5.7&ref=main"]:
-            with self.subTest(query=query):
-                self.assertFalse(self._is_version_pinned_upstream_install(prefix + query))
+    def test_renovate_tracks_install_bundle(self):
+        """Check that Renovate extracts exactly the release tag from the installation."""
+        config = json.loads(RENOVATE.read_text(encoding="utf-8"))
+        managers = [
+            manager for manager in config["customManagers"]
+            if manager.get("depNameTemplate") == "argoproj/argo-cd"
+        ]
+        self.assertEqual(len(managers), 1)
+        manager = managers[0]
+        self.assertEqual(manager["datasourceTemplate"], "github-releases")
+        self.assertTrue(any(
+            re.search(pattern[1:-1], KUSTOMIZATION.relative_to(ROOT).as_posix())
+            for pattern in manager["managerFilePatterns"]
+        ))
+        pattern = manager["matchStrings"][0].replace("(?<currentValue>", "(?P<currentValue>")
+        source = KUSTOMIZATION.read_text(encoding="utf-8")
+        tags = re.findall(pattern, source)
+        self.assertEqual(len(tags), 1)
+        self.assertIn(f"/{tags[0]}/manifests/install.yaml", source)
 
     def test_install_is_managed_by_argocd(self):
         """Verify install is managed by Argo CD."""
@@ -74,7 +69,7 @@ class ArgoCdInstallGitopsTest(unittest.TestCase):
         ]
 
         self.assertEqual(len(rules), 1)
-        self.assertEqual(rules[0]["matchManagers"], ["kustomize"])
+        self.assertEqual(rules[0]["matchManagers"], ["custom.regex"])
         self.assertEqual(rules[0]["matchUpdateTypes"], ["minor", "major"])
         self.assertFalse(rules[0]["automerge"])
 

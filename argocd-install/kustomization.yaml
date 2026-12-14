@@ -3,8 +3,8 @@ kind: Kustomization
 namespace: argocd
 resources:
   - network-policy-argocd-allow-prometheus-metrics.yaml
-  # Large GitHub fetches can exceed Kustomize's default 27-second deadline.
-  - github.com/argoproj/argo-cd//manifests/cluster-install?ref=v3.6.6&timeout=120s
+  # Fetch the release bundle directly to avoid cloning Argo CD during reconciliation.
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.6/manifests/install.yaml
 patches:
   # Keep controller memory explicit rather than inheriting namespace defaults.
   - target:

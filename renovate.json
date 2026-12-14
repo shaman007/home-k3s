@@ -41,6 +41,18 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "Update the pinned Argo CD installation bundle",
+      "managerFilePatterns": [
+        "/^argocd-install\\/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "https://raw\\.githubusercontent\\.com/argoproj/argo-cd/(?<currentValue>v\\d+\\.\\d+\\.\\d+)/manifests/install\\.yaml"
+      ],
+      "depNameTemplate": "argoproj/argo-cd",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
       "description": "Update the private Traefik image embedded in Argo Helm values",
       "managerFilePatterns": [
         "/^argocd\\/application-traefik-private\\.yaml$/"
@@ -207,7 +219,7 @@
     {
       "description": "Require review for Argo CD minor and major upgrades",
       "matchManagers": [
-        "kustomize"
+        "custom.regex"
       ],
       "matchFileNames": [
         "argocd-install/kustomization.yaml"
