@@ -79,7 +79,7 @@ spec:
               readOnly: true
       containers:
         - name: keycloak
-          image: harbor.andreybondarenko.com/quay/keycloak/keycloak:26.8.2
+          image: harbor.andreybondarenko.com/quay/keycloak/keycloak:26.8.3
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
