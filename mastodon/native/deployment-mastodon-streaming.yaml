@@ -57,7 +57,7 @@ spec:
           capabilities:
             drop:
             - ALL
-        image: harbor.andreybondarenko.com/github/mastodon/mastodon-streaming:v5.0.1@sha256:4abadc2d0bd64dee7e6aefa00747f7655a9719a7a2ad91e14eeaae13b7623cf5
+        image: harbor.andreybondarenko.com/github/mastodon/mastodon-streaming:v5.0.2@sha256:49eb4addb4f97240ad95cce91173288db8eea4d4f923a14060d6140e6685d4b8
         imagePullPolicy: Always
         command:
         - node
