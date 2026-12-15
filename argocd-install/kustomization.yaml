@@ -4,7 +4,7 @@ namespace: argocd
 resources:
   - network-policy-argocd-allow-prometheus-metrics.yaml
   # Fetch the release bundle directly to avoid cloning Argo CD during reconciliation.
-  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.6/manifests/install.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
 patches:
   # Keep controller memory explicit rather than inheriting namespace defaults.
   - target:
