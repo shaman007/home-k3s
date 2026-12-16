@@ -192,7 +192,7 @@ def generate(catalog):
             "namespace": "longhorn-system",
             "annotations": {
                 "argocd.argoproj.io/hook": "PostSync",
-                "argocd.argoproj.io/hook-delete-policy": "HookSucceeded",
+                "argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation,HookSucceeded",
             },
         },
         "spec": {

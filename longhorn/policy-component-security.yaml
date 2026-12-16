@@ -72,7 +72,7 @@ spec:
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == "csi-resizer" &&
        p.containers[0].image == "docker.io/longhornio/csi-resizer:v2.3.1-20261210" &&
-       p.containers[0].?args.orValue([]) == ["--v=2", "--csi-address=$(ADDRESS)", "--timeout=1m50s", "--retry-interval-max=1m", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--leader-election-namespace=$(POD_NAMESPACE)", "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000", "--handle-volume-inuse-error=false", "--feature-gates=RecoverVolumeExpansionFailure=false"] &&
+       p.containers[0].?args.orValue([]) == ["--v=2", "--csi-address=$(ADDRESS)", "--timeout=1m50s", "--retry-interval-max=1m", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--leader-election-namespace=$(POD_NAMESPACE)", "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000", "--handle-volume-inuse-error=false"] &&
        p.containers[0].?command.orValue([]) == []) ||
       (object.kind == "Deployment" &&
        object.metadata.name == "csi-snapshotter" &&

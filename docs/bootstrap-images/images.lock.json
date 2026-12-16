@@ -158,10 +158,26 @@
     },
     {
       "namespace": "cri",
+      "reference": "docker.io/longhornio/longhorn-engine:v1.13.0",
+      "digest": "sha256:b0cc5090889d57705acd69c5106492992e84560170ac3bec4a1cc8dd3fe83ca6",
+      "consumers": [
+        "longhorn-system/engine-image-ei-2f3240cb"
+      ]
+    },
+    {
+      "namespace": "cri",
       "reference": "docker.io/longhornio/longhorn-engine:v1.13.1",
       "digest": "sha256:292e7aedc43c47c5a8d2625b8ec84287cce455c1d864c8a869d0a10b38d0342d",
       "consumers": [
-        "longhorn-system/engine-image-ei-2f3240cb"
+        "longhorn-system/engine-image-ei-4fd85ddc"
+      ]
+    },
+    {
+      "namespace": "cri",
+      "reference": "docker.io/longhornio/longhorn-instance-manager:v1.13.0",
+      "digest": "sha256:fc9e1c15e81988b04c146866ce7010b6df3a70f88302809bf53e19b27d1658a3",
+      "consumers": [
+        "longhorn-system/instance-manager"
       ]
     },
     {
@@ -187,6 +203,14 @@
         "longhorn-system/trim-daily-a",
         "longhorn-system/trim-daily-b",
         "longhorn-system/trim-hourly"
+      ]
+    },
+    {
+      "namespace": "cri",
+      "reference": "docker.io/longhornio/longhorn-share-manager:v1.13.0",
+      "digest": "sha256:53950f78b7af38b8a943c298cd3020622191a4661a13036f69d83c154cc8690d",
+      "consumers": [
+        "longhorn-system/share-manager"
       ]
     },
     {

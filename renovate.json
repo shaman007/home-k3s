@@ -214,6 +214,7 @@
       "description": "Require a rootless LAPI startup check before merging CrowdSec image updates",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["harbor.andreybondarenko.com/library/crowdsec-rootless"],
+      "allowedVersions": "!/^2026-12-14-024304$/",
       "automerge": false
     },
     {

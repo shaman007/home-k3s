@@ -386,8 +386,7 @@
         "--kube-api-qps=50",
         "--kube-api-burst=100",
         "--http-endpoint=:8000",
-        "--handle-volume-inuse-error=false",
-        "--feature-gates=RecoverVolumeExpansionFailure=false"
+        "--handle-volume-inuse-error=false"
       ],
       "command": [],
       "index": 0,
@@ -455,8 +454,7 @@
                     "--kube-api-qps=50",
                     "--kube-api-burst=100",
                     "--http-endpoint=:8000",
-                    "--handle-volume-inuse-error=false",
-                    "--feature-gates=RecoverVolumeExpansionFailure=false"
+                    "--handle-volume-inuse-error=false"
                   ],
                   "env": [
                     {

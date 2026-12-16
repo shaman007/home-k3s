@@ -124,7 +124,7 @@ data:
     "Deployment", "name": "csi-resizer", "serviceAccount": "longhorn-csi-service-account", "container": "csi-resizer",
     "image": "docker.io/longhornio/csi-resizer:v2.3.1-20261210", "args": ["--v=2", "--csi-address=$(ADDRESS)", "--timeout=1m50s",
     "--retry-interval-max=1m", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--leader-election-namespace=$(POD_NAMESPACE)",
-    "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000", "--handle-volume-inuse-error=false", "--feature-gates=RecoverVolumeExpansionFailure=false"],
+    "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000", "--handle-volume-inuse-error=false"],
     "command": [], "index": 0, "count": 1, "uid": 0, "gid": 0, "fixture": {"apiVersion": "apps/v1", "kind": "Deployment",
     "metadata": {"name": "csi-resizer", "namespace": "longhorn-system", "labels": {"app": "csi-resizer", "longhorn.io/managed-by":
     "longhorn-manager"}}, "spec": {"replicas": 3, "selector": {"matchLabels": {"app": "csi-resizer"}}, "template":
@@ -133,21 +133,21 @@ data:
     "topologyKey": "kubernetes.io/hostname"}, "weight": 1}]}}, "containers": [{"args": ["--v=2", "--csi-address=$(ADDRESS)",
     "--timeout=1m50s", "--retry-interval-max=1m", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)",
     "--leader-election-namespace=$(POD_NAMESPACE)", "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000",
-    "--handle-volume-inuse-error=false", "--feature-gates=RecoverVolumeExpansionFailure=false"], "env": [{"name":
-    "ADDRESS", "value": "/csi/csi.sock"}, {"name": "POD_NAMESPACE", "valueFrom": {"fieldRef": {"apiVersion": "v1",
-    "fieldPath": "metadata.namespace"}}}, {"name": "NAMESPACE", "valueFrom": {"fieldRef": {"apiVersion": "v1", "fieldPath":
-    "metadata.namespace"}}}, {"name": "POD_NAME", "valueFrom": {"fieldRef": {"apiVersion": "v1", "fieldPath": "metadata.name"}}}],
-    "image": "docker.io/longhornio/csi-resizer:v2.3.1-20261210", "imagePullPolicy": "IfNotPresent", "name": "csi-resizer",
-    "ports": [{"containerPort": 8000, "name": "csi-resizer", "protocol": "TCP"}], "resources": {"limits": {"memory":
-    "256Mi"}, "requests": {"cpu": "10m", "memory": "64Mi"}}, "terminationMessagePath": "/dev/termination-log", "terminationMessagePolicy":
-    "File", "volumeMounts": [{"mountPath": "/csi/", "name": "socket-dir"}]}], "dnsPolicy": "ClusterFirst", "priorityClassName":
-    "homelab-critical", "restartPolicy": "Always", "schedulerName": "default-scheduler", "securityContext": {},
-    "serviceAccount": "longhorn-csi-service-account", "serviceAccountName": "longhorn-csi-service-account", "terminationGracePeriodSeconds":
-    30, "tolerations": [{"effect": "NoSchedule", "key": "node-role.kubernetes.io/control-plane", "operator": "Exists"}],
-    "volumes": [{"hostPath": {"path": "/var/lib/kubelet/plugins/driver.longhorn.io", "type": "DirectoryOrCreate"},
-    "name": "socket-dir"}]}}, "strategy": {"rollingUpdate": {"maxSurge": "25%", "maxUnavailable": 1}, "type": "RollingUpdate"}}}},
-    {"kind": "Deployment", "name": "csi-snapshotter", "serviceAccount": "longhorn-csi-service-account", "container":
-    "csi-snapshotter", "image": "docker.io/longhornio/csi-snapshotter:v8.7.1-20261210", "args": ["--v=2", "--csi-address=$(ADDRESS)",
+    "--handle-volume-inuse-error=false"], "env": [{"name": "ADDRESS", "value": "/csi/csi.sock"}, {"name": "POD_NAMESPACE",
+    "valueFrom": {"fieldRef": {"apiVersion": "v1", "fieldPath": "metadata.namespace"}}}, {"name": "NAMESPACE", "valueFrom":
+    {"fieldRef": {"apiVersion": "v1", "fieldPath": "metadata.namespace"}}}, {"name": "POD_NAME", "valueFrom": {"fieldRef":
+    {"apiVersion": "v1", "fieldPath": "metadata.name"}}}], "image": "docker.io/longhornio/csi-resizer:v2.3.1-20261210",
+    "imagePullPolicy": "IfNotPresent", "name": "csi-resizer", "ports": [{"containerPort": 8000, "name": "csi-resizer",
+    "protocol": "TCP"}], "resources": {"limits": {"memory": "256Mi"}, "requests": {"cpu": "10m", "memory": "64Mi"}},
+    "terminationMessagePath": "/dev/termination-log", "terminationMessagePolicy": "File", "volumeMounts": [{"mountPath":
+    "/csi/", "name": "socket-dir"}]}], "dnsPolicy": "ClusterFirst", "priorityClassName": "homelab-critical", "restartPolicy":
+    "Always", "schedulerName": "default-scheduler", "securityContext": {}, "serviceAccount": "longhorn-csi-service-account",
+    "serviceAccountName": "longhorn-csi-service-account", "terminationGracePeriodSeconds": 30, "tolerations": [{"effect":
+    "NoSchedule", "key": "node-role.kubernetes.io/control-plane", "operator": "Exists"}], "volumes": [{"hostPath":
+    {"path": "/var/lib/kubelet/plugins/driver.longhorn.io", "type": "DirectoryOrCreate"}, "name": "socket-dir"}]}},
+    "strategy": {"rollingUpdate": {"maxSurge": "25%", "maxUnavailable": 1}, "type": "RollingUpdate"}}}}, {"kind":
+    "Deployment", "name": "csi-snapshotter", "serviceAccount": "longhorn-csi-service-account", "container": "csi-snapshotter",
+    "image": "docker.io/longhornio/csi-snapshotter:v8.7.1-20261210", "args": ["--v=2", "--csi-address=$(ADDRESS)",
     "--timeout=1m50s", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--kube-api-qps=50",
     "--kube-api-burst=100", "--http-endpoint=:8000"], "command": [], "index": 0, "count": 1, "uid": 0, "gid": 0,
     "fixture": {"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "csi-snapshotter", "namespace":
@@ -547,7 +547,7 @@ metadata:
   namespace: longhorn-system
   annotations:
     argocd.argoproj.io/hook: PostSync
-    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 2700
