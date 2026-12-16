@@ -56,7 +56,7 @@ spec:
               type: RuntimeDefault
           containers:
           - name: retention
-            image: harbor.andreybondarenko.com/dockerhub/amazon/aws-cli@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd
+            image: harbor.andreybondarenko.com/dockerhub/amazon/aws-cli@sha256:376715c9991e3370ee6580edaf4eaf488a4d9a04274b35bd9db76771f9e0d959
             command:
             - /bin/bash
             - /config/retention.sh
