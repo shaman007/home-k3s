@@ -31,7 +31,7 @@ def main():
     run(
         *base("1000:1000"),
         "--entrypoint=gpu-operator",
-        "nvcr.io/nvidia/gpu-operator:v26.7.2",
+        "nvcr.io/nvidia/gpu-operator:v26.7.3",
         "--help",
     )
     run(

@@ -12,8 +12,8 @@
         "app.kubernetes.io/instance": "gpu-operator",
         "app.kubernetes.io/managed-by": "Helm",
         "app.kubernetes.io/name": "gpu-operator",
-        "app.kubernetes.io/version": "v26.7.2",
-        "helm.sh/chart": "gpu-operator-v26.7.2",
+        "app.kubernetes.io/version": "v26.7.3",
+        "helm.sh/chart": "gpu-operator-v26.7.3",
         "nvidia.com/gpu-driver-upgrade-drain.skip": "true"
       },
       "fixture": {
@@ -39,8 +39,8 @@
                 "app.kubernetes.io/instance": "gpu-operator",
                 "app.kubernetes.io/managed-by": "Helm",
                 "app.kubernetes.io/name": "gpu-operator",
-                "app.kubernetes.io/version": "v26.7.2",
-                "helm.sh/chart": "gpu-operator-v26.7.2",
+                "app.kubernetes.io/version": "v26.7.3",
+                "helm.sh/chart": "gpu-operator-v26.7.3",
                 "nvidia.com/gpu-driver-upgrade-drain.skip": "true"
               }
             },
@@ -50,7 +50,7 @@
               "containers": [
                 {
                   "name": "gpu-operator",
-                  "image": "nvcr.io/nvidia/gpu-operator:v26.7.2",
+                  "image": "nvcr.io/nvidia/gpu-operator:v26.7.3",
                   "command": [
                     "gpu-operator"
                   ],
@@ -225,7 +225,7 @@
         "app": "gpu-feature-discovery",
         "app.kubernetes.io/managed-by": "gpu-operator",
         "app.kubernetes.io/part-of": "nvidia-gpu",
-        "helm.sh/chart": "gpu-operator-v26.7.2"
+        "helm.sh/chart": "gpu-operator-v26.7.3"
       },
       "fixture": {
         "apiVersion": "apps/v1",
@@ -254,7 +254,7 @@
                 "app": "gpu-feature-discovery",
                 "app.kubernetes.io/managed-by": "gpu-operator",
                 "app.kubernetes.io/part-of": "nvidia-gpu",
-                "helm.sh/chart": "gpu-operator-v26.7.2"
+                "helm.sh/chart": "gpu-operator-v26.7.3"
               }
             },
             "spec": {
@@ -297,7 +297,7 @@
               "containers": [
                 {
                   "name": "gpu-feature-discovery",
-                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
                   "command": [
                     "gpu-feature-discovery"
                   ],
@@ -327,7 +327,7 @@
                 },
                 {
                   "name": "config-manager",
-                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
                   "command": [
                     "config-manager"
                   ],
@@ -350,13 +350,13 @@
               "initContainers": [
                 {
                   "name": "toolkit-validation",
-                  "image": "nvcr.io/nvidia/gpu-operator:v26.7.2",
+                  "image": "nvcr.io/nvidia/gpu-operator:v26.7.3",
                   "command": [
                     "sh",
                     "-c"
                   ],
                   "args": [
-                    "until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -q '^nvidia ' /proc/modules || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"
+                    "until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -qsx live /sys/module/nvidia/initstate || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"
                   ],
                   "volumeMounts": [
                     {
@@ -373,7 +373,7 @@
                 },
                 {
                   "name": "config-manager-init",
-                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
                   "command": [
                     "config-manager"
                   ],
@@ -477,7 +477,7 @@
       "labels": {
         "app": "nvidia-device-plugin-daemonset",
         "app.kubernetes.io/managed-by": "gpu-operator",
-        "helm.sh/chart": "gpu-operator-v26.7.2"
+        "helm.sh/chart": "gpu-operator-v26.7.3"
       },
       "fixture": {
         "apiVersion": "apps/v1",
@@ -504,7 +504,7 @@
               "labels": {
                 "app": "nvidia-device-plugin-daemonset",
                 "app.kubernetes.io/managed-by": "gpu-operator",
-                "helm.sh/chart": "gpu-operator-v26.7.2"
+                "helm.sh/chart": "gpu-operator-v26.7.3"
               }
             },
             "spec": {
@@ -582,7 +582,7 @@
               "containers": [
                 {
                   "name": "nvidia-device-plugin",
-                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
                   "command": [
                     "/bin/sh",
                     "-c"
@@ -643,7 +643,7 @@
                 },
                 {
                   "name": "config-manager",
-                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
                   "command": [
                     "config-manager"
                   ],
@@ -666,13 +666,13 @@
               "initContainers": [
                 {
                   "name": "toolkit-validation",
-                  "image": "nvcr.io/nvidia/gpu-operator:v26.7.2",
+                  "image": "nvcr.io/nvidia/gpu-operator:v26.7.3",
                   "command": [
                     "sh",
                     "-c"
                   ],
                   "args": [
-                    "until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -q '^nvidia ' /proc/modules || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"
+                    "until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -qsx live /sys/module/nvidia/initstate || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"
                   ],
                   "volumeMounts": [
                     {
@@ -689,7 +689,7 @@
                 },
                 {
                   "name": "config-manager-init",
-                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+                  "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
                   "command": [
                     "config-manager"
                   ],

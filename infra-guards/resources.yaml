@@ -39,9 +39,9 @@ spec:
 
       object.spec.template.metadata.?labels.orValue({})["app.kubernetes.io/name"] == "gpu-operator" &&
 
-      object.spec.template.metadata.?labels.orValue({})["app.kubernetes.io/version"] == "v26.7.2" &&
+      object.spec.template.metadata.?labels.orValue({})["app.kubernetes.io/version"] == "v26.7.3" &&
 
-      object.spec.template.metadata.?labels.orValue({})["helm.sh/chart"] == "gpu-operator-v26.7.2" &&
+      object.spec.template.metadata.?labels.orValue({})["helm.sh/chart"] == "gpu-operator-v26.7.3" &&
 
       object.spec.template.metadata.?labels.orValue({})["nvidia.com/gpu-driver-upgrade-drain.skip"] == "true" &&
 
@@ -49,7 +49,7 @@ spec:
 
       p.containers[0].name == "gpu-operator" &&
 
-      p.containers[0].image == "nvcr.io/nvidia/gpu-operator:v26.7.2" &&
+      p.containers[0].image == "nvcr.io/nvidia/gpu-operator:v26.7.3" &&
 
       p.containers[0].?command.orValue([]) == ["gpu-operator"] &&
 
@@ -123,13 +123,13 @@ spec:
 
       object.spec.template.metadata.?labels.orValue({})["app.kubernetes.io/part-of"] == "nvidia-gpu" &&
 
-      object.spec.template.metadata.?labels.orValue({})["helm.sh/chart"] == "gpu-operator-v26.7.2" &&
+      object.spec.template.metadata.?labels.orValue({})["helm.sh/chart"] == "gpu-operator-v26.7.3" &&
 
       p.?containers.orValue([]).size() == 2 &&
 
       p.containers[0].name == "gpu-feature-discovery" &&
 
-      p.containers[0].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.1" &&
+      p.containers[0].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.2" &&
 
       p.containers[0].?command.orValue([]) == ["gpu-feature-discovery"] &&
 
@@ -142,7 +142,7 @@ spec:
 
       p.containers[1].name == "config-manager" &&
 
-      p.containers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.1" &&
+      p.containers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.2" &&
 
       p.containers[1].?command.orValue([]) == ["config-manager"] &&
 
@@ -155,19 +155,19 @@ spec:
 
       p.initContainers[0].name == "toolkit-validation" &&
 
-      p.initContainers[0].image == "nvcr.io/nvidia/gpu-operator:v26.7.2" &&
+      p.initContainers[0].image == "nvcr.io/nvidia/gpu-operator:v26.7.3" &&
 
       p.initContainers[0].?command.orValue([]) == ["sh", "-c"] &&
 
-      p.initContainers[0].?args.orValue([]) == ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -q ''^nvidia
-      '' /proc/modules || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"] &&
+      p.initContainers[0].?args.orValue([]) == ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -qsx live /sys/module/nvidia/initstate
+      || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"] &&
 
       p.initContainers[0].?volumeMounts.orValue([]) == [{"mountPath": dyn("/run/nvidia"), "mountPropagation": dyn("HostToContainer"),
       "name": dyn("run-nvidia")}] &&
 
       p.initContainers[1].name == "config-manager-init" &&
 
-      p.initContainers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.1" &&
+      p.initContainers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.2" &&
 
       p.initContainers[1].?command.orValue([]) == ["config-manager"] &&
 
@@ -216,13 +216,13 @@ spec:
 
       object.spec.template.metadata.?labels.orValue({})["app.kubernetes.io/managed-by"] == "gpu-operator" &&
 
-      object.spec.template.metadata.?labels.orValue({})["helm.sh/chart"] == "gpu-operator-v26.7.2" &&
+      object.spec.template.metadata.?labels.orValue({})["helm.sh/chart"] == "gpu-operator-v26.7.3" &&
 
       p.?containers.orValue([]).size() == 2 &&
 
       p.containers[0].name == "nvidia-device-plugin" &&
 
-      p.containers[0].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.1" &&
+      p.containers[0].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.2" &&
 
       p.containers[0].?command.orValue([]) == ["/bin/sh", "-c"] &&
 
@@ -239,7 +239,7 @@ spec:
 
       p.containers[1].name == "config-manager" &&
 
-      p.containers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.1" &&
+      p.containers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.2" &&
 
       p.containers[1].?command.orValue([]) == ["config-manager"] &&
 
@@ -252,19 +252,19 @@ spec:
 
       p.initContainers[0].name == "toolkit-validation" &&
 
-      p.initContainers[0].image == "nvcr.io/nvidia/gpu-operator:v26.7.2" &&
+      p.initContainers[0].image == "nvcr.io/nvidia/gpu-operator:v26.7.3" &&
 
       p.initContainers[0].?command.orValue([]) == ["sh", "-c"] &&
 
-      p.initContainers[0].?args.orValue([]) == ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -q ''^nvidia
-      '' /proc/modules || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"] &&
+      p.initContainers[0].?args.orValue([]) == ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -qsx live /sys/module/nvidia/initstate
+      || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"] &&
 
       p.initContainers[0].?volumeMounts.orValue([]) == [{"mountPath": dyn("/run/nvidia/validations"), "mountPropagation":
       dyn("HostToContainer"), "name": dyn("run-nvidia-validations")}] &&
 
       p.initContainers[1].name == "config-manager-init" &&
 
-      p.initContainers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.1" &&
+      p.initContainers[1].image == "nvcr.io/nvidia/k8s-device-plugin:v0.20.2" &&
 
       p.initContainers[1].?command.orValue([]) == ["config-manager"] &&
 
@@ -757,13 +757,13 @@ data:
   catalog.json: '{"reviewedOn": "2026-11-04", "entries": [{"kind": "Deployment", "namespace": "gpu-operator", "name": "gpu-operator",
     "serviceAccount": "gpu-operator", "labels": {"app": "gpu-operator", "app.kubernetes.io/component": "gpu-operator", "app.kubernetes.io/instance":
     "gpu-operator", "app.kubernetes.io/managed-by": "Helm", "app.kubernetes.io/name": "gpu-operator", "app.kubernetes.io/version":
-    "v26.7.2", "helm.sh/chart": "gpu-operator-v26.7.2", "nvidia.com/gpu-driver-upgrade-drain.skip": "true"}, "fixture": {"apiVersion":
+    "v26.7.3", "helm.sh/chart": "gpu-operator-v26.7.3", "nvidia.com/gpu-driver-upgrade-drain.skip": "true"}, "fixture": {"apiVersion":
     "apps/v1", "kind": "Deployment", "metadata": {"name": "gpu-operator", "namespace": "gpu-operator"}, "spec": {"selector":
     {"matchLabels": {"app": "gpu-operator", "app.kubernetes.io/component": "gpu-operator"}}, "replicas": 1, "template": {"metadata":
     {"labels": {"app": "gpu-operator", "app.kubernetes.io/component": "gpu-operator", "app.kubernetes.io/instance": "gpu-operator",
-    "app.kubernetes.io/managed-by": "Helm", "app.kubernetes.io/name": "gpu-operator", "app.kubernetes.io/version": "v26.7.2",
-    "helm.sh/chart": "gpu-operator-v26.7.2", "nvidia.com/gpu-driver-upgrade-drain.skip": "true"}}, "spec": {"serviceAccountName":
-    "gpu-operator", "securityContext": {}, "containers": [{"name": "gpu-operator", "image": "nvcr.io/nvidia/gpu-operator:v26.7.2",
+    "app.kubernetes.io/managed-by": "Helm", "app.kubernetes.io/name": "gpu-operator", "app.kubernetes.io/version": "v26.7.3",
+    "helm.sh/chart": "gpu-operator-v26.7.3", "nvidia.com/gpu-driver-upgrade-drain.skip": "true"}}, "spec": {"serviceAccountName":
+    "gpu-operator", "securityContext": {}, "containers": [{"name": "gpu-operator", "image": "nvcr.io/nvidia/gpu-operator:v26.7.3",
     "command": ["gpu-operator"], "args": ["--leader-elect", "--zap-time-encoding=epoch", "--zap-log-level=info"], "volumeMounts":
     []}], "initContainers": [], "volumes": []}}}}, "targets": [{"section": "containers", "index": 0, "name": "gpu-operator",
     "guards": {"runAsUser": 1000, "runAsGroup": 1000, "runAsNonRoot": true, "privileged": false, "allowPrivilegeEscalation":
@@ -787,26 +787,26 @@ data:
     false, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}}], "podGuards": {"runAsUser":
     1000, "runAsGroup": 1000, "runAsNonRoot": true, "fsGroup": 1000}}, {"kind": "DaemonSet", "namespace": "gpu-operator",
     "name": "gpu-feature-discovery", "serviceAccount": "nvidia-gpu-feature-discovery", "labels": {"app": "gpu-feature-discovery",
-    "app.kubernetes.io/managed-by": "gpu-operator", "app.kubernetes.io/part-of": "nvidia-gpu", "helm.sh/chart": "gpu-operator-v26.7.2"},
+    "app.kubernetes.io/managed-by": "gpu-operator", "app.kubernetes.io/part-of": "nvidia-gpu", "helm.sh/chart": "gpu-operator-v26.7.3"},
     "fixture": {"apiVersion": "apps/v1", "kind": "DaemonSet", "metadata": {"name": "gpu-feature-discovery", "namespace": "gpu-operator"},
     "spec": {"selector": {"matchLabels": {"app": "gpu-feature-discovery", "app.kubernetes.io/part-of": "nvidia-gpu"}}, "updateStrategy":
     {"rollingUpdate": {"maxSurge": 0, "maxUnavailable": 1}, "type": "RollingUpdate"}, "template": {"metadata": {"labels":
     {"app": "gpu-feature-discovery", "app.kubernetes.io/managed-by": "gpu-operator", "app.kubernetes.io/part-of": "nvidia-gpu",
-    "helm.sh/chart": "gpu-operator-v26.7.2"}}, "spec": {"serviceAccountName": "nvidia-gpu-feature-discovery", "securityContext":
+    "helm.sh/chart": "gpu-operator-v26.7.3"}}, "spec": {"serviceAccountName": "nvidia-gpu-feature-discovery", "securityContext":
     {}, "volumes": [{"hostPath": {"path": "/etc/kubernetes/node-feature-discovery/features.d", "type": ""}, "name": "output-dir"},
     {"hostPath": {"path": "/sys", "type": ""}, "name": "host-sys"}, {"hostPath": {"path": "/run/nvidia", "type": "Directory"},
     "name": "run-nvidia"}, {"configMap": {"defaultMode": 420, "name": "nvidia-device-plugin-config"}, "name": "nvidia-device-plugin-config"},
-    {"emptyDir": {}, "name": "config"}], "containers": [{"name": "gpu-feature-discovery", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+    {"emptyDir": {}, "name": "config"}], "containers": [{"name": "gpu-feature-discovery", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
     "command": ["gpu-feature-discovery"], "args": [], "volumeMounts": [{"mountPath": "/etc/kubernetes/node-feature-discovery/features.d",
     "name": "output-dir"}, {"mountPath": "/sys", "name": "host-sys", "readOnly": true}, {"mountPath": "/config", "name": "config"},
     {"mountPath": "/available-configs", "name": "nvidia-device-plugin-config"}], "securityContext": {"privileged": true}},
-    {"name": "config-manager", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1", "command": ["config-manager"], "args":
+    {"name": "config-manager", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2", "command": ["config-manager"], "args":
     [], "volumeMounts": [{"mountPath": "/config", "name": "config"}, {"mountPath": "/available-configs", "name": "nvidia-device-plugin-config"}],
-    "securityContext": {"privileged": true}}], "initContainers": [{"name": "toolkit-validation", "image": "nvcr.io/nvidia/gpu-operator:v26.7.2",
-    "command": ["sh", "-c"], "args": ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -q ''^nvidia '' /proc/modules
+    "securityContext": {"privileged": true}}], "initContainers": [{"name": "toolkit-validation", "image": "nvcr.io/nvidia/gpu-operator:v26.7.3",
+    "command": ["sh", "-c"], "args": ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -qsx live /sys/module/nvidia/initstate
     || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"], "volumeMounts": [{"mountPath":
     "/run/nvidia", "mountPropagation": "HostToContainer", "name": "run-nvidia"}], "securityContext": {"privileged": true,
-    "runAsUser": 0}, "env": []}, {"name": "config-manager-init", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1", "command":
+    "runAsUser": 0}, "env": []}, {"name": "config-manager-init", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2", "command":
     ["config-manager"], "args": [], "volumeMounts": [{"mountPath": "/config", "name": "config"}, {"mountPath": "/available-configs",
     "name": "nvidia-device-plugin-config"}], "securityContext": {}, "env": [{"name": "ONESHOT", "value": "true"}, {"name":
     "NODE_NAME", "valueFrom": {"fieldRef": {"apiVersion": "v1", "fieldPath": "spec.nodeName"}}}, {"name": "NODE_LABEL", "value":
@@ -819,11 +819,11 @@ data:
     true, "privileged": false, "allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type":
     "RuntimeDefault"}}}]}, {"kind": "DaemonSet", "namespace": "gpu-operator", "name": "nvidia-device-plugin-daemonset", "serviceAccount":
     "nvidia-device-plugin", "labels": {"app": "nvidia-device-plugin-daemonset", "app.kubernetes.io/managed-by": "gpu-operator",
-    "helm.sh/chart": "gpu-operator-v26.7.2"}, "fixture": {"apiVersion": "apps/v1", "kind": "DaemonSet", "metadata": {"name":
+    "helm.sh/chart": "gpu-operator-v26.7.3"}, "fixture": {"apiVersion": "apps/v1", "kind": "DaemonSet", "metadata": {"name":
     "nvidia-device-plugin-daemonset", "namespace": "gpu-operator"}, "spec": {"selector": {"matchLabels": {"app": "nvidia-device-plugin-daemonset"}},
     "updateStrategy": {"rollingUpdate": {"maxSurge": 0, "maxUnavailable": 1}, "type": "RollingUpdate"}, "template": {"metadata":
     {"labels": {"app": "nvidia-device-plugin-daemonset", "app.kubernetes.io/managed-by": "gpu-operator", "helm.sh/chart":
-    "gpu-operator-v26.7.2"}}, "spec": {"serviceAccountName": "nvidia-device-plugin", "securityContext": {}, "volumes": [{"configMap":
+    "gpu-operator-v26.7.3"}}, "spec": {"serviceAccountName": "nvidia-device-plugin", "securityContext": {}, "volumes": [{"configMap":
     {"defaultMode": 448, "name": "nvidia-device-plugin-entrypoint"}, "name": "nvidia-device-plugin-entrypoint"}, {"hostPath":
     {"path": "/var/lib/kubelet/device-plugins", "type": ""}, "name": "device-plugin"}, {"hostPath": {"path": "/run/nvidia/validations",
     "type": "DirectoryOrCreate"}, "name": "run-nvidia-validations"}, {"hostPath": {"path": "/usr/local", "type": "DirectoryOrCreate"},
@@ -831,7 +831,7 @@ data:
     "type": "DirectoryOrCreate"}, "name": "cdi-root"}, {"hostPath": {"path": "/run/nvidia/mps", "type": "DirectoryOrCreate"},
     "name": "mps-root"}, {"hostPath": {"path": "/run/nvidia/mps/shm", "type": ""}, "name": "mps-shm"}, {"configMap": {"defaultMode":
     420, "name": "nvidia-device-plugin-config"}, "name": "nvidia-device-plugin-config"}, {"emptyDir": {}, "name": "config"}],
-    "containers": [{"name": "nvidia-device-plugin", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1", "command": ["/bin/sh",
+    "containers": [{"name": "nvidia-device-plugin", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2", "command": ["/bin/sh",
     "-c"], "args": ["/bin/entrypoint.sh"], "volumeMounts": [{"mountPath": "/bin/entrypoint.sh", "name": "nvidia-device-plugin-entrypoint",
     "readOnly": true, "subPath": "entrypoint.sh"}, {"mountPath": "/var/lib/kubelet/device-plugins", "name": "device-plugin"},
     {"mountPath": "/run/nvidia/validations", "name": "run-nvidia-validations"}, {"mountPath": "/driver-root", "mountPropagation":
@@ -839,13 +839,13 @@ data:
     "host-root", "readOnly": true}, {"mountPath": "/var/run/cdi", "name": "cdi-root"}, {"mountPath": "/dev/shm", "name": "mps-shm"},
     {"mountPath": "/mps", "name": "mps-root"}, {"mountPath": "/config", "name": "config"}, {"mountPath": "/available-configs",
     "name": "nvidia-device-plugin-config"}], "securityContext": {"privileged": true}}, {"name": "config-manager", "image":
-    "nvcr.io/nvidia/k8s-device-plugin:v0.20.1", "command": ["config-manager"], "args": [], "volumeMounts": [{"mountPath":
+    "nvcr.io/nvidia/k8s-device-plugin:v0.20.2", "command": ["config-manager"], "args": [], "volumeMounts": [{"mountPath":
     "/config", "name": "config"}, {"mountPath": "/available-configs", "name": "nvidia-device-plugin-config"}], "securityContext":
-    {"privileged": true}}], "initContainers": [{"name": "toolkit-validation", "image": "nvcr.io/nvidia/gpu-operator:v26.7.2",
-    "command": ["sh", "-c"], "args": ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -q ''^nvidia '' /proc/modules
+    {"privileged": true}}], "initContainers": [{"name": "toolkit-validation", "image": "nvcr.io/nvidia/gpu-operator:v26.7.3",
+    "command": ["sh", "-c"], "args": ["until [ -f /run/nvidia/validations/toolkit-ready ] && { grep -qsx live /sys/module/nvidia/initstate
     || [ -e /dev/dxg ]; }; do echo waiting for nvidia container stack to be setup; sleep 5; done"], "volumeMounts": [{"mountPath":
     "/run/nvidia/validations", "mountPropagation": "HostToContainer", "name": "run-nvidia-validations"}], "securityContext":
-    {"privileged": true, "runAsUser": 0}, "env": []}, {"name": "config-manager-init", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.1",
+    {"privileged": true, "runAsUser": 0}, "env": []}, {"name": "config-manager-init", "image": "nvcr.io/nvidia/k8s-device-plugin:v0.20.2",
     "command": ["config-manager"], "args": [], "volumeMounts": [{"mountPath": "/config", "name": "config"}, {"mountPath":
     "/available-configs", "name": "nvidia-device-plugin-config"}], "securityContext": {}, "env": [{"name": "ONESHOT", "value":
     "true"}, {"name": "NODE_NAME", "valueFrom": {"fieldRef": {"apiVersion": "v1", "fieldPath": "spec.nodeName"}}}, {"name":

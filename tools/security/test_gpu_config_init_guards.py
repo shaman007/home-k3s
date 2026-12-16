@@ -8,7 +8,7 @@ import time
 
 from probe_commands import run_command
 
-IMAGE = "nvcr.io/nvidia/k8s-device-plugin:v0.20.1"
+IMAGE = "nvcr.io/nvidia/k8s-device-plugin:v0.20.2"
 MOCK = "harbor.andreybondarenko.com/dockerhub/python:3.13-slim"
 SERVER = (
     "\nfrom http.server import "
