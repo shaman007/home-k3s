@@ -30,7 +30,7 @@ spec:
               type: RuntimeDefault
           containers:
           - name: sync
-            image: harbor.andreybondarenko.com/library/mastodon:v5.0.0-798467209c0b@sha256:8e46d19c0978c925be239464a4ea4845f56d058e9a5f04f515f284817bc4d32a
+            image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
             workingDir: /opt/mastodon
             command:
             - /bin/sh

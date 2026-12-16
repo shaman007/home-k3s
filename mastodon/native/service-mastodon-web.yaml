@@ -5,7 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/name: mastodon
     app.kubernetes.io/instance: mastodon
-    app.kubernetes.io/version: 2026-11-09-022903
+    app.kubernetes.io/version: v5.0.2
     app.kubernetes.io/managed-by: argocd
   namespace: mastodon
 spec:

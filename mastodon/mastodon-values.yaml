@@ -1,7 +1,7 @@
 ---
 image:
   repository: harbor.andreybondarenko.com/library/mastodon
-  tag: 2026-12-14-024304
+  tag: v5.0.2-1770783b7e70
   pullPolicy: Always
 
 # Avoid public SMTP hairpinning while retaining the mail certificate hostname.
@@ -55,7 +55,7 @@ mastodon:
     persistentTimeout: "20"
     image:
       repository: harbor.andreybondarenko.com/library/mastodon
-      tag: 2026-12-14-024304
+      tag: v5.0.2-1770783b7e70
     resources:
       limits:
         memory: 4115Mi
@@ -66,7 +66,7 @@ mastodon:
     # same container here so CPU remains requested but never throttled.
     extraContainers:
       - name: prometheus-exporter
-        image: harbor.andreybondarenko.com/library/mastodon:2026-12-14-024304@sha256:a9205130964c23bfe01efcc6505e2217cbaad8c30d92dce028621e3bc48cd694
+        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
         imagePullPolicy: Always
         securityContext:
           allowPrivilegeEscalation: false
@@ -119,7 +119,7 @@ mastodon:
           - scheduler
         image:
           repository: harbor.andreybondarenko.com/library/mastodon
-          tag: 2026-12-14-024304
+          tag: v5.0.2-1770783b7e70
     extraEnvVars:
       MASTODON_PROMETHEUS_EXPORTER_ENABLED: "true"
       MASTODON_PROMETHEUS_EXPORTER_LOCAL: "true"

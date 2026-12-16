@@ -5,7 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/name: mastodon
     app.kubernetes.io/instance: mastodon
-    app.kubernetes.io/version: 2026-11-09-022903
+    app.kubernetes.io/version: v5.0.2
     app.kubernetes.io/managed-by: argocd
   annotations:
     configmap.reloader.stakater.com/auto: 'true'
@@ -55,7 +55,7 @@ spec:
           capabilities:
             drop:
             - ALL
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.0-798467209c0b@sha256:8e46d19c0978c925be239464a4ea4845f56d058e9a5f04f515f284817bc4d32a
+        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
         imagePullPolicy: Always
         command:
         - bundle
@@ -201,7 +201,7 @@ spec:
         - '9394'
         command:
         - ./bin/prometheus_exporter
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.0-798467209c0b@sha256:8e46d19c0978c925be239464a4ea4845f56d058e9a5f04f515f284817bc4d32a
+        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
         imagePullPolicy: Always
         name: prometheus-exporter
         ports:
@@ -225,7 +225,7 @@ spec:
       automountServiceAccountToken: false
       initContainers:
       - name: wait-for-data-services
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.0-798467209c0b@sha256:8e46d19c0978c925be239464a4ea4845f56d058e9a5f04f515f284817bc4d32a
+        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
         imagePullPolicy: Always
         workingDir: /opt/mastodon
         command:
@@ -270,7 +270,7 @@ spec:
           mountPath: /startup-gate
           readOnly: true
       - name: migrate-schema
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.0-798467209c0b@sha256:8e46d19c0978c925be239464a4ea4845f56d058e9a5f04f515f284817bc4d32a
+        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
         imagePullPolicy: Always
         workingDir: /opt/mastodon
         command:
@@ -398,7 +398,7 @@ spec:
           mountPath: /startup-gate
           readOnly: true
       - name: wait-for-schema
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.0-798467209c0b@sha256:8e46d19c0978c925be239464a4ea4845f56d058e9a5f04f515f284817bc4d32a
+        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
         imagePullPolicy: Always
         workingDir: /opt/mastodon
         command:
