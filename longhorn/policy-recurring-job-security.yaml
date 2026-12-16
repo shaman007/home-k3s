@@ -54,7 +54,7 @@ spec:
        p.?serviceAccountName.orValue('default') == 'longhorn-service-account' &&
        p.containers.size() == 1 && p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == object.metadata.name &&
-       p.containers[0].image == 'docker.io/longhornio/longhorn-manager:v1.13.0' &&
+       p.containers[0].image == 'docker.io/longhornio/longhorn-manager:v1.13.1' &&
        p.containers[0].?command.orValue([]) == ['longhorn-manager', '-d', 'recurring-job', string(object.metadata.name), '--manager-url', 'http://longhorn-backend:9500/v1'])
   mutations:
   - patchType: JSONPatch

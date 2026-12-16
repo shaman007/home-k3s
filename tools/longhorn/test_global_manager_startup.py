@@ -18,7 +18,7 @@ import threading
 import time
 import urllib.parse
 
-IMAGE = "docker.io/longhornio/longhorn-manager:v1.13.0"
+IMAGE = "docker.io/longhornio/longhorn-manager:v1.13.1"
 RESOURCE_KINDS = {
     "backingimagedatasources": "BackingImageDataSource",
     "backingimagemanagers": "BackingImageManager",

@@ -101,8 +101,8 @@
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/library/busybox:1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4",
-      "digest": "sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4",
+      "reference": "docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5",
+      "digest": "sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5",
       "consumers": [
         "seaweedfs/prepare-data-and-tmp",
         "harbor/wait-for-core"
@@ -110,72 +110,72 @@
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/csi-attacher:v4.13.0",
-      "digest": "sha256:fef34c2d823b78da7d6c29fdf0f80d236293b0ac06944d14e8c366add880a4c8",
+      "reference": "docker.io/longhornio/csi-attacher:v4.13.1-20261210",
+      "digest": "sha256:636220028d0d9237af3e81d1d19d3ca2b2def1563b0619ade4f80437403a72c7",
       "consumers": [
         "longhorn-system/csi-attacher"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/csi-node-driver-registrar:v2.18.0",
-      "digest": "sha256:085f63e62fea391734f5668d9cbb20ac8788a8e7faea83ce2c994f0cc1834fce",
+      "reference": "docker.io/longhornio/csi-node-driver-registrar:v2.18.1-20261210",
+      "digest": "sha256:3bf669e6d40f92a84696454036129693fe91d9a2678fab4ee122f358d4039bdc",
       "consumers": [
         "longhorn-system/node-driver-registrar"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/csi-provisioner:v6.3.0",
-      "digest": "sha256:2d2694540109d2e8887f62a0bc711aca8d3033e52dddf1c39bb5c65600d9c5af",
+      "reference": "docker.io/longhornio/csi-provisioner:v6.4.1-20261210",
+      "digest": "sha256:b31cce2b41b8871bb3f59a64d69a508b4f51ac5792a810842cb80e004b5bf558",
       "consumers": [
         "longhorn-system/csi-provisioner"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/csi-resizer:v2.2.1",
-      "digest": "sha256:63d0aef25114d4a682b25afa6d9623a3cfcc19aca910269124408476bbe2c6fd",
+      "reference": "docker.io/longhornio/csi-resizer:v2.3.1-20261210",
+      "digest": "sha256:92fdd70b7a1dd0abec56e60a484a1a3de0aaef4e8360bd516d8366596202a746",
       "consumers": [
         "longhorn-system/csi-resizer"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/csi-snapshotter:v8.6.0",
-      "digest": "sha256:2bca9ac55170efa61dc50e5cc8d9550373db2e3e5161d82d3fdaac5c25150360",
+      "reference": "docker.io/longhornio/csi-snapshotter:v8.7.1-20261210",
+      "digest": "sha256:97b8c8e099ae4609a0ba678c9237ac0a7b892431ef4417041966be0b71e05bb3",
       "consumers": [
         "longhorn-system/csi-snapshotter"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/livenessprobe:v2.20.0",
-      "digest": "sha256:d1199b77452bfc11cfc62feb8a266758fe8d72953e97faac8065941e3767f1a3",
+      "reference": "docker.io/longhornio/livenessprobe:v2.20.1-20261210",
+      "digest": "sha256:a2f279bac96ebefc6268ae78e2e593bc09e11e60a3bb96112398fb89624b6913",
       "consumers": [
         "longhorn-system/longhorn-liveness-probe"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/longhorn-engine:v1.13.0",
-      "digest": "sha256:b0cc5090889d57705acd69c5106492992e84560170ac3bec4a1cc8dd3fe83ca6",
+      "reference": "docker.io/longhornio/longhorn-engine:v1.13.1",
+      "digest": "sha256:292e7aedc43c47c5a8d2625b8ec84287cce455c1d864c8a869d0a10b38d0342d",
       "consumers": [
         "longhorn-system/engine-image-ei-2f3240cb"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/longhorn-instance-manager:v1.13.0",
-      "digest": "sha256:fc9e1c15e81988b04c146866ce7010b6df3a70f88302809bf53e19b27d1658a3",
+      "reference": "docker.io/longhornio/longhorn-instance-manager:v1.13.1",
+      "digest": "sha256:3525ad5b64c8de32d8d2f72a0660884140c4ea21adc0a6913f910cb7ae0475ce",
       "consumers": [
         "longhorn-system/instance-manager"
       ]
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/longhorn-manager:v1.13.0",
-      "digest": "sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0",
+      "reference": "docker.io/longhornio/longhorn-manager:v1.13.1",
+      "digest": "sha256:3f09dedea6a8615ec696c934361d0c152494d1e6336da92e1f90d748b20e5ff9",
       "consumers": [
         "longhorn-system/longhorn-csi-plugin",
         "longhorn-system/longhorn-driver-deployer",
@@ -191,8 +191,8 @@
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/longhorn-share-manager:v1.13.0",
-      "digest": "sha256:53950f78b7af38b8a943c298cd3020622191a4661a13036f69d83c154cc8690d",
+      "reference": "docker.io/longhornio/longhorn-share-manager:v1.13.1",
+      "digest": "sha256:54a09fa3b02e19e6307ac2aaf7f6f03bd6b7ed0924efd45b8b2c7be72290ecba",
       "consumers": [
         "longhorn-system/pre-pull-share-manager-image",
         "longhorn-system/share-manager"
@@ -200,8 +200,8 @@
     },
     {
       "namespace": "cri",
-      "reference": "docker.io/longhornio/longhorn-ui:v1.13.0",
-      "digest": "sha256:f22fb0254ae50195c1635ce428dfae26375956b3d7bd39640fae8fe33a236023",
+      "reference": "docker.io/longhornio/longhorn-ui:v1.13.1",
+      "digest": "sha256:9fd7f90c9fbd2720b7ca8787833a10199271edae51b2cb4c8efd8e45daa87c97",
       "consumers": [
         "longhorn-system/longhorn-ui"
       ]

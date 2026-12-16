@@ -22,16 +22,21 @@ outside this audit's report coverage.
 
 ## Prepared rolling-update and backfill safety
 
-Pinned chart 1.13.0 exposes longhornManager.updateStrategy. Its default permits
-100% unavailability. The proposed value limits same-version guard rollouts to
-one manager Pod at a time. Helm before/after comparison proved that the manager
-DaemonSet changes only its updateStrategy, with no Pod-template or image change.
-The component fixture is kept consistent with that strategy.
+### Chart 1.13.1 review (2026-12-16)
 
-Longhorn's chart documents its 100% default as part of upgrade sequencing.
-Consequently the catalog records this review for chart 1.13.0, and CI rejects a
-chart-version change until that rollout contract is reviewed again. This is not
-a promise that mixed-version manager upgrades are supported.
+Charts 1.13.0 and 1.13.1 have identical manager DaemonSet templates. Both
+default to 100% unavailable to remove old managers before new ones start.
+Both renders with the Argo CD values retain the rolling override of one
+unavailable manager. The new image tags and support bundle argument require
+updated exact matches in the security catalog. Offline admission checks passed
+for the rendered manager, global manager and UI. CI continues to require a
+review for every subsequent chart change.
+
+This comparison does not establish mixed-version runtime compatibility. Before
+sync, check volume and replica health and verify node-to-instance-manager
+iSCSI access. Chart 1.13.1 removes the unrestricted TCP/3260 rule when the
+initiator CIDR list is empty. Check manager readiness and volume health during
+the rollout.
 
 The existing backfill hook gains read-only list permission for namespace-scoped
 Longhorn volumes and nodes. When its catalog includes the manager, it checks

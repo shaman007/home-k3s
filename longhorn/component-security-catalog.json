@@ -1,12 +1,12 @@
 {
-  "reviewedOn": "2026-11-04",
+  "reviewedOn": "2026-12-16",
   "entries": [
     {
       "kind": "Deployment",
       "name": "csi-attacher",
       "serviceAccount": "longhorn-csi-service-account",
       "container": "csi-attacher",
-      "image": "docker.io/longhornio/csi-attacher:v4.13.0",
+      "image": "docker.io/longhornio/csi-attacher:v4.13.1-20261210",
       "args": [
         "--v=2",
         "--csi-address=$(ADDRESS)",
@@ -117,7 +117,7 @@
                       }
                     }
                   ],
-                  "image": "docker.io/longhornio/csi-attacher:v4.13.0",
+                  "image": "docker.io/longhornio/csi-attacher:v4.13.1-20261210",
                   "imagePullPolicy": "IfNotPresent",
                   "name": "csi-attacher",
                   "ports": [
@@ -187,7 +187,7 @@
       "name": "csi-provisioner",
       "serviceAccount": "longhorn-csi-service-account",
       "container": "csi-provisioner",
-      "image": "docker.io/longhornio/csi-provisioner:v6.3.0",
+      "image": "docker.io/longhornio/csi-provisioner:v6.4.1-20261210",
       "args": [
         "--v=2",
         "--csi-address=$(ADDRESS)",
@@ -304,7 +304,7 @@
                       }
                     }
                   ],
-                  "image": "docker.io/longhornio/csi-provisioner:v6.3.0",
+                  "image": "docker.io/longhornio/csi-provisioner:v6.4.1-20261210",
                   "imagePullPolicy": "IfNotPresent",
                   "name": "csi-provisioner",
                   "ports": [
@@ -374,7 +374,7 @@
       "name": "csi-resizer",
       "serviceAccount": "longhorn-csi-service-account",
       "container": "csi-resizer",
-      "image": "docker.io/longhornio/csi-resizer:v2.2.1",
+      "image": "docker.io/longhornio/csi-resizer:v2.3.1-20261210",
       "args": [
         "--v=2",
         "--csi-address=$(ADDRESS)",
@@ -491,7 +491,7 @@
                       }
                     }
                   ],
-                  "image": "docker.io/longhornio/csi-resizer:v2.2.1",
+                  "image": "docker.io/longhornio/csi-resizer:v2.3.1-20261210",
                   "imagePullPolicy": "IfNotPresent",
                   "name": "csi-resizer",
                   "ports": [
@@ -561,7 +561,7 @@
       "name": "csi-snapshotter",
       "serviceAccount": "longhorn-csi-service-account",
       "container": "csi-snapshotter",
-      "image": "docker.io/longhornio/csi-snapshotter:v8.6.0",
+      "image": "docker.io/longhornio/csi-snapshotter:v8.7.1-20261210",
       "args": [
         "--v=2",
         "--csi-address=$(ADDRESS)",
@@ -670,7 +670,7 @@
                       }
                     }
                   ],
-                  "image": "docker.io/longhornio/csi-snapshotter:v8.6.0",
+                  "image": "docker.io/longhornio/csi-snapshotter:v8.7.1-20261210",
                   "imagePullPolicy": "IfNotPresent",
                   "name": "csi-snapshotter",
                   "ports": [
@@ -740,7 +740,7 @@
       "name": "longhorn-ui",
       "serviceAccount": "longhorn-ui-service-account",
       "container": "longhorn-ui",
-      "image": "docker.io/longhornio/longhorn-ui:v1.13.0",
+      "image": "docker.io/longhornio/longhorn-ui:v1.13.1",
       "args": [],
       "command": [],
       "index": 0,
@@ -758,8 +758,8 @@
             "app.kubernetes.io/instance": "longhorn",
             "app.kubernetes.io/managed-by": "Helm",
             "app.kubernetes.io/name": "longhorn",
-            "app.kubernetes.io/version": "v1.13.0",
-            "helm.sh/chart": "longhorn-1.13.0"
+            "app.kubernetes.io/version": "v1.13.1",
+            "helm.sh/chart": "longhorn-1.13.1"
           }
         },
         "spec": {
@@ -776,8 +776,8 @@
                 "app.kubernetes.io/instance": "longhorn",
                 "app.kubernetes.io/managed-by": "Helm",
                 "app.kubernetes.io/name": "longhorn",
-                "app.kubernetes.io/version": "v1.13.0",
-                "helm.sh/chart": "longhorn-1.13.0"
+                "app.kubernetes.io/version": "v1.13.1",
+                "helm.sh/chart": "longhorn-1.13.1"
               }
             },
             "spec": {
@@ -816,7 +816,7 @@
                       "value": "8000"
                     }
                   ],
-                  "image": "docker.io/longhornio/longhorn-ui:v1.13.0",
+                  "image": "docker.io/longhornio/longhorn-ui:v1.13.1",
                   "imagePullPolicy": "IfNotPresent",
                   "name": "longhorn-ui",
                   "ports": [
@@ -884,7 +884,7 @@
       "name": "longhorn-csi-plugin",
       "serviceAccount": "longhorn-service-account",
       "container": "longhorn-liveness-probe",
-      "image": "docker.io/longhornio/livenessprobe:v2.20.0",
+      "image": "docker.io/longhornio/livenessprobe:v2.20.1-20261210",
       "args": [
         "--v=4",
         "--csi-address=/csi/csi.sock"
@@ -930,7 +930,7 @@
                       "value": "/csi/csi.sock"
                     }
                   ],
-                  "image": "docker.io/longhornio/csi-node-driver-registrar:v2.18.0",
+                  "image": "docker.io/longhornio/csi-node-driver-registrar:v2.18.1-20261210",
                   "imagePullPolicy": "IfNotPresent",
                   "lifecycle": {
                     "preStop": {
@@ -974,7 +974,7 @@
                     "--v=4",
                     "--csi-address=/csi/csi.sock"
                   ],
-                  "image": "docker.io/longhornio/livenessprobe:v2.20.0",
+                  "image": "docker.io/longhornio/livenessprobe:v2.20.1-20261210",
                   "imagePullPolicy": "IfNotPresent",
                   "name": "longhorn-liveness-probe",
                   "resources": {
@@ -1029,7 +1029,7 @@
                       }
                     }
                   ],
-                  "image": "docker.io/longhornio/longhorn-manager:v1.13.0",
+                  "image": "docker.io/longhornio/longhorn-manager:v1.13.1",
                   "imagePullPolicy": "IfNotPresent",
                   "lifecycle": {
                     "preStop": {
@@ -1218,7 +1218,7 @@
       "name": "longhorn-global-manager",
       "serviceAccount": "longhorn-service-account",
       "container": "longhorn-global-manager",
-      "image": "docker.io/longhornio/longhorn-manager:v1.13.0",
+      "image": "docker.io/longhornio/longhorn-manager:v1.13.1",
       "args": [],
       "command": [
         "longhorn-manager",
@@ -1240,8 +1240,8 @@
             "app.kubernetes.io/instance": "longhorn",
             "app.kubernetes.io/managed-by": "Helm",
             "app.kubernetes.io/name": "longhorn",
-            "app.kubernetes.io/version": "v1.13.0",
-            "helm.sh/chart": "longhorn-1.13.0"
+            "app.kubernetes.io/version": "v1.13.1",
+            "helm.sh/chart": "longhorn-1.13.1"
           }
         },
         "spec": {
@@ -1258,8 +1258,8 @@
                 "app.kubernetes.io/instance": "longhorn",
                 "app.kubernetes.io/managed-by": "Helm",
                 "app.kubernetes.io/name": "longhorn",
-                "app.kubernetes.io/version": "v1.13.0",
-                "helm.sh/chart": "longhorn-1.13.0"
+                "app.kubernetes.io/version": "v1.13.1",
+                "helm.sh/chart": "longhorn-1.13.1"
               }
             },
             "spec": {
@@ -1317,7 +1317,7 @@
                       "value": "longhorn"
                     }
                   ],
-                  "image": "docker.io/longhornio/longhorn-manager:v1.13.0",
+                  "image": "docker.io/longhornio/longhorn-manager:v1.13.1",
                   "imagePullPolicy": "IfNotPresent",
                   "livenessProbe": {
                     "failureThreshold": 3,
@@ -1387,7 +1387,7 @@
       "name": "longhorn-manager",
       "serviceAccount": "longhorn-service-account",
       "container": "pre-pull-share-manager-image",
-      "image": "docker.io/longhornio/longhorn-share-manager:v1.13.0",
+      "image": "docker.io/longhornio/longhorn-share-manager:v1.13.1",
       "args": [],
       "command": [
         "sh",
@@ -1425,8 +1425,8 @@
                 "app.kubernetes.io/instance": "longhorn",
                 "app.kubernetes.io/managed-by": "Helm",
                 "app.kubernetes.io/name": "longhorn",
-                "app.kubernetes.io/version": "v1.13.0",
-                "helm.sh/chart": "longhorn-1.13.0"
+                "app.kubernetes.io/version": "v1.13.1",
+                "helm.sh/chart": "longhorn-1.13.1"
               }
             },
             "spec": {
@@ -1434,23 +1434,23 @@
               "containers": [
                 {
                   "name": "longhorn-manager",
-                  "image": "docker.io/longhornio/longhorn-manager:v1.13.0",
+                  "image": "docker.io/longhornio/longhorn-manager:v1.13.1",
                   "command": [
                     "longhorn-manager",
                     "-d",
                     "daemon",
                     "--engine-image",
-                    "docker.io/longhornio/longhorn-engine:v1.13.0",
+                    "docker.io/longhornio/longhorn-engine:v1.13.1",
                     "--instance-manager-image",
-                    "docker.io/longhornio/longhorn-instance-manager:v1.13.0",
+                    "docker.io/longhornio/longhorn-instance-manager:v1.13.1",
                     "--share-manager-image",
-                    "docker.io/longhornio/longhorn-share-manager:v1.13.0",
+                    "docker.io/longhornio/longhorn-share-manager:v1.13.1",
                     "--backing-image-manager-image",
-                    "docker.io/longhornio/backing-image-manager:v1.13.0",
+                    "docker.io/longhornio/backing-image-manager:v1.13.1",
                     "--support-bundle-manager-image",
-                    "docker.io/longhornio/support-bundle-kit:v0.0.98",
+                    "docker.io/longhornio/support-bundle-kit:v1.1.5",
                     "--manager-image",
-                    "docker.io/longhornio/longhorn-manager:v1.13.0",
+                    "docker.io/longhornio/longhorn-manager:v1.13.1",
                     "--service-account",
                     "longhorn-service-account",
                     "--upgrade-version-check"
@@ -1461,7 +1461,7 @@
                 },
                 {
                   "name": "pre-pull-share-manager-image",
-                  "image": "docker.io/longhornio/longhorn-share-manager:v1.13.0",
+                  "image": "docker.io/longhornio/longhorn-share-manager:v1.13.1",
                   "command": [
                     "sh",
                     "-c",
@@ -1476,7 +1476,7 @@
     }
   ],
   "managerRolloutReview": {
-    "chartVersion": "1.13.0",
+    "chartVersion": "1.13.1",
     "maxUnavailable": 1
   }
 }

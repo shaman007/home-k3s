@@ -51,7 +51,7 @@ spec:
        p.containers.size() == 1 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == "csi-attacher" &&
-       p.containers[0].image == "docker.io/longhornio/csi-attacher:v4.13.0" &&
+       p.containers[0].image == "docker.io/longhornio/csi-attacher:v4.13.1-20261210" &&
        p.containers[0].?args.orValue([]) == ["--v=2", "--csi-address=$(ADDRESS)", "--timeout=1m50s", "--retry-interval-max=1m", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000"] &&
        p.containers[0].?command.orValue([]) == []) ||
       (object.kind == "Deployment" &&
@@ -61,7 +61,7 @@ spec:
        p.containers.size() == 1 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == "csi-provisioner" &&
-       p.containers[0].image == "docker.io/longhornio/csi-provisioner:v6.3.0" &&
+       p.containers[0].image == "docker.io/longhornio/csi-provisioner:v6.4.1-20261210" &&
        p.containers[0].?args.orValue([]) == ["--v=2", "--csi-address=$(ADDRESS)", "--timeout=1m50s", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--default-fstype=ext4", "--enable-capacity", "--capacity-ownerref-level=2", "--immediate-topology=false", "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000"] &&
        p.containers[0].?command.orValue([]) == []) ||
       (object.kind == "Deployment" &&
@@ -71,7 +71,7 @@ spec:
        p.containers.size() == 1 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == "csi-resizer" &&
-       p.containers[0].image == "docker.io/longhornio/csi-resizer:v2.2.1" &&
+       p.containers[0].image == "docker.io/longhornio/csi-resizer:v2.3.1-20261210" &&
        p.containers[0].?args.orValue([]) == ["--v=2", "--csi-address=$(ADDRESS)", "--timeout=1m50s", "--retry-interval-max=1m", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--leader-election-namespace=$(POD_NAMESPACE)", "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000", "--handle-volume-inuse-error=false", "--feature-gates=RecoverVolumeExpansionFailure=false"] &&
        p.containers[0].?command.orValue([]) == []) ||
       (object.kind == "Deployment" &&
@@ -81,7 +81,7 @@ spec:
        p.containers.size() == 1 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == "csi-snapshotter" &&
-       p.containers[0].image == "docker.io/longhornio/csi-snapshotter:v8.6.0" &&
+       p.containers[0].image == "docker.io/longhornio/csi-snapshotter:v8.7.1-20261210" &&
        p.containers[0].?args.orValue([]) == ["--v=2", "--csi-address=$(ADDRESS)", "--timeout=1m50s", "--leader-election", "--leader-election-namespace=$(POD_NAMESPACE)", "--kube-api-qps=50", "--kube-api-burst=100", "--http-endpoint=:8000"] &&
        p.containers[0].?command.orValue([]) == []) ||
       (object.kind == "Deployment" &&
@@ -91,7 +91,7 @@ spec:
        p.containers.size() == 1 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == "longhorn-ui" &&
-       p.containers[0].image == "docker.io/longhornio/longhorn-ui:v1.13.0" &&
+       p.containers[0].image == "docker.io/longhornio/longhorn-ui:v1.13.1" &&
        p.containers[0].?args.orValue([]) == [] &&
        p.containers[0].?command.orValue([]) == []) ||
       (object.kind == "DaemonSet" &&
@@ -101,14 +101,14 @@ spec:
        p.containers.size() == 3 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[1].name == "longhorn-liveness-probe" &&
-       p.containers[1].image == "docker.io/longhornio/livenessprobe:v2.20.0" &&
+       p.containers[1].image == "docker.io/longhornio/livenessprobe:v2.20.1-20261210" &&
        p.containers[1].?args.orValue([]) == ["--v=4", "--csi-address=/csi/csi.sock"] &&
        p.containers[1].?command.orValue([]) == [] &&
        p.containers[0].name == "node-driver-registrar" &&
-       p.containers[0].image == "docker.io/longhornio/csi-node-driver-registrar:v2.18.0" &&
+       p.containers[0].image == "docker.io/longhornio/csi-node-driver-registrar:v2.18.1-20261210" &&
        p.containers[0].?securityContext.?privileged.orValue(false) == true &&
        p.containers[2].name == "longhorn-csi-plugin" &&
-       p.containers[2].image == "docker.io/longhornio/longhorn-manager:v1.13.0" &&
+       p.containers[2].image == "docker.io/longhornio/longhorn-manager:v1.13.1" &&
        p.containers[2].?securityContext.?privileged.orValue(false) == true) ||
       (object.kind == "Deployment" &&
        object.metadata.name == "longhorn-global-manager" &&
@@ -117,7 +117,7 @@ spec:
        p.containers.size() == 1 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[0].name == "longhorn-global-manager" &&
-       p.containers[0].image == "docker.io/longhornio/longhorn-manager:v1.13.0" &&
+       p.containers[0].image == "docker.io/longhornio/longhorn-manager:v1.13.1" &&
        p.containers[0].?args.orValue([]) == [] &&
        p.containers[0].?command.orValue([]) == ["longhorn-manager", "-d", "global"]) ||
       (object.kind == "DaemonSet" &&
@@ -127,11 +127,11 @@ spec:
        p.containers.size() == 2 &&
        p.?initContainers.orValue([]).size() == 0 &&
        p.containers[1].name == "pre-pull-share-manager-image" &&
-       p.containers[1].image == "docker.io/longhornio/longhorn-share-manager:v1.13.0" &&
+       p.containers[1].image == "docker.io/longhornio/longhorn-share-manager:v1.13.1" &&
        p.containers[1].?args.orValue([]) == [] &&
        p.containers[1].?command.orValue([]) == ["sh", "-c", "echo share-manager image pulled && sleep infinity"] &&
        p.containers[0].name == "longhorn-manager" &&
-       p.containers[0].image == "docker.io/longhornio/longhorn-manager:v1.13.0" &&
+       p.containers[0].image == "docker.io/longhornio/longhorn-manager:v1.13.1" &&
        p.containers[0].?securityContext.?privileged.orValue(false) == true)
       )
   variables:

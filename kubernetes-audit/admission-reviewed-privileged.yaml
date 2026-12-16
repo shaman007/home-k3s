@@ -79,7 +79,7 @@ spec:
 
       (object.spec.?containers.orValue([]).size() == 2) &&
 
-      (object.spec.?containers.orValue([]).exists(c, c.name == "longhorn-manager" && c.image == "docker.io/longhornio/longhorn-manager:v1.13.0"
+      (object.spec.?containers.orValue([]).exists(c, c.name == "longhorn-manager" && c.image == "docker.io/longhornio/longhorn-manager:v1.13.1"
       && c.?securityContext.?privileged.orValue(false) == true && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
       == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
       == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
@@ -104,7 +104,7 @@ spec:
       m.name == "longhorn-grpc-tls" && m.mountPath == "/tls-files/" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
       == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
 
-      (object.spec.?containers.orValue([]).exists(c, c.name == "pre-pull-share-manager-image" && c.image == "docker.io/longhornio/longhorn-share-manager:v1.13.0"
+      (object.spec.?containers.orValue([]).exists(c, c.name == "pre-pull-share-manager-image" && c.image == "docker.io/longhornio/longhorn-share-manager:v1.13.1"
       && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
       == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
       == true && c.?securityContext.?runAsUser.orValue(null) == 65534 && c.?securityContext.?runAsGroup.orValue(null)

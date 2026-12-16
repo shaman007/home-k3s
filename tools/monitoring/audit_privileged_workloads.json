@@ -19,7 +19,7 @@
         "containers": [
           {
             "name": "longhorn-manager",
-            "image": "docker.io/longhornio/longhorn-manager:v1.13.0",
+            "image": "docker.io/longhornio/longhorn-manager:v1.13.1",
             "securityContext": {
               "privileged": true
             },
@@ -56,7 +56,7 @@
           },
           {
             "name": "pre-pull-share-manager-image",
-            "image": "docker.io/longhornio/longhorn-share-manager:v1.13.0",
+            "image": "docker.io/longhornio/longhorn-share-manager:v1.13.1",
             "securityContext": {
               "allowPrivilegeEscalation": false,
               "capabilities": {

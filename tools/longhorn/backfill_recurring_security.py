@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 
 NAMESPACE = "longhorn-system"
-IMAGE = "docker.io/longhornio/longhorn-manager:v1.13.0"
+IMAGE = "docker.io/longhornio/longhorn-manager:v1.13.1"
 MARKER = "hardening.home-k3s/recurring-security"
 SECURITY = {
     "runAsNonRoot": True,

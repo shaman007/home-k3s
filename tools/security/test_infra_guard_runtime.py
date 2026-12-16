@@ -37,7 +37,7 @@ def main():
     run(
         *base("1000:1000"),
         "--entrypoint=longhorn-manager",
-        "docker.io/longhornio/longhorn-manager:v1.13.0",
+        "docker.io/longhornio/longhorn-manager:v1.13.1",
         "deploy-driver",
         "--help",
     )
@@ -76,7 +76,7 @@ def main():
                 "--cap-drop=ALL",
                 "--security-opt=no-new-privileges",
                 "--entrypoint=sh",
-                "docker.io/longhornio/longhorn-manager:v1.13.0",
+                "docker.io/longhornio/longhorn-manager:v1.13.1",
                 "-ec",
                 (
                     'for i in 1 2 3 4 5; do test "$(curl -m 1 '

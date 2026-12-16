@@ -1,7 +1,7 @@
 # Recurring-job hardening
 
 The 14 RecurringJobs in `recurring-jobs-proposed.yaml` generate CronJobs through
-Longhorn Manager v1.13.0. The pinned controller has no recurring-job security
+Longhorn Manager v1.13.1. The pinned controller has no recurring-job security
 context setting. Editing a generated CronJob alone does not cover its recreation.
 
 `policy-recurring-job-security.yaml` uses the native Kubernetes v1
@@ -11,7 +11,7 @@ policy is a narrowly scoped mutation, not an additional audit or deny policy.
 
 The policy matches only the 14 reviewed names in `longhorn-system`, both
 Longhorn generation labels, `longhorn-service-account`, one regular container,
-no init containers, and the exact declared v1.13.0 image and recurring-job command.
+no init containers, and the exact declared v1.13.1 image and recurring-job command.
 The binding also selects only `longhorn-system`. The policy is fail-open and
 sets only the regular container's security context:
 
@@ -33,7 +33,7 @@ hardened template. Image/command/container changes fall outside the reviewed
 contract and require reviewing the policy before an upgrade; fail-open matching
 allows Longhorn to continue scheduling when the contract changes.
 
-## Compatibility evidence
+## Compatibility evidence for the original v1.13.0 image
 
 The v1.13.0 source's `app/recurringjob` package implements snapshot, backup and
 filesystem-trim through Longhorn/Kubernetes clients, without local host-command

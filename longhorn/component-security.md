@@ -28,17 +28,10 @@ configuration in `/var/config/nginx`, uses the chart's writable emptyDir mounts,
 and listens on unprivileged port 8000. It receives the same guards with UID 499,
 GID 486 and `runAsNonRoot: true`. No fsGroup or ownership changes are needed.
 
-Reviewed images:
-
-| Workload | Container/image |
-|---|---|
-| Deployment/csi-attacher | `docker.io/longhornio/csi-attacher:v4.13.0` |
-| Deployment/csi-provisioner | `docker.io/longhornio/csi-provisioner:v6.3.0` |
-| Deployment/csi-resizer | `docker.io/longhornio/csi-resizer:v2.2.1` |
-| Deployment/csi-snapshotter | `docker.io/longhornio/csi-snapshotter:v8.6.0` |
-| DaemonSet/longhorn-csi-plugin | `docker.io/longhornio/livenessprobe:v2.20.0` only |
-| Deployment/longhorn-ui | `docker.io/longhornio/longhorn-ui:v1.13.0` |
-| Deployment/longhorn-global-manager | `docker.io/longhornio/longhorn-manager:v1.13.0` |
+The [component catalog](component-security-catalog.json) lists the exact
+reviewed image and container for each workload. The [1.13.1 chart review](../docs/longhorn-rollout-safety.md)
+covers the rendered workloads. Earlier process and socket observations in this
+document refer to the original 1.13.0 deployment.
 
 Declared image references are exact string matches, not digest verification.
 Changes to images, container order/count, command, arguments or service account

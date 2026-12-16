@@ -101,8 +101,8 @@
         "app.kubernetes.io/instance": "longhorn",
         "app.kubernetes.io/managed-by": "Helm",
         "app.kubernetes.io/name": "longhorn",
-        "app.kubernetes.io/version": "v1.13.0",
-        "helm.sh/chart": "longhorn-1.13.0"
+        "app.kubernetes.io/version": "v1.13.1",
+        "helm.sh/chart": "longhorn-1.13.1"
       },
       "fixture": {
         "apiVersion": "apps/v1",
@@ -125,8 +125,8 @@
                 "app.kubernetes.io/instance": "longhorn",
                 "app.kubernetes.io/managed-by": "Helm",
                 "app.kubernetes.io/name": "longhorn",
-                "app.kubernetes.io/version": "v1.13.0",
-                "helm.sh/chart": "longhorn-1.13.0"
+                "app.kubernetes.io/version": "v1.13.1",
+                "helm.sh/chart": "longhorn-1.13.1"
               }
             },
             "spec": {
@@ -137,13 +137,13 @@
               "containers": [
                 {
                   "name": "longhorn-driver-deployer",
-                  "image": "docker.io/longhornio/longhorn-manager:v1.13.0",
+                  "image": "docker.io/longhornio/longhorn-manager:v1.13.1",
                   "command": [
                     "longhorn-manager",
                     "-d",
                     "deploy-driver",
                     "--manager-image",
-                    "docker.io/longhornio/longhorn-manager:v1.13.0",
+                    "docker.io/longhornio/longhorn-manager:v1.13.1",
                     "--manager-url",
                     "http://longhorn-backend:9500/v1"
                   ],
@@ -153,7 +153,7 @@
               "initContainers": [
                 {
                   "name": "wait-longhorn-manager",
-                  "image": "docker.io/longhornio/longhorn-manager:v1.13.0",
+                  "image": "docker.io/longhornio/longhorn-manager:v1.13.1",
                   "command": [
                     "sh",
                     "-c",

@@ -14,7 +14,7 @@ import tempfile
 import threading
 import urllib.parse
 
-IMAGE = "docker.io/longhornio/longhorn-manager:v1.13.0"
+IMAGE = "docker.io/longhornio/longhorn-manager:v1.13.1"
 
 
 class MockAPI(http.server.BaseHTTPRequestHandler):
