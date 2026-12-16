@@ -278,9 +278,15 @@ customRules:
       desc: Correlate Longhorn network redirect warnings with descriptor origin and subsequent exec.
       condition: >
         (evt.rawres >= 0 or evt.type in (procexit, connect))
-        and k8s.ns.name = longhorn-system and k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b
+        and k8s.ns.name = longhorn-system and container.name = instance-manager
         and container.image.repository = docker.io/longhornio/longhorn-instance-manager
-        and container.image.tag = v1.13.0 and user.uid = 0
+        and user.uid = 0
+        and (
+          (k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b
+            and container.image.tag = v1.13.0)
+          or (k8s.pod.name = instance-manager-4d133ecb16263416890559cdf710eba4
+            and container.image.tag = v1.13.1)
+        )
         and (
           (evt.type in (clone, clone3, fork, vfork, execve, execveat, procexit)
             and (proc.name = longhorn-instan or proc.pname = longhorn-instan))
@@ -290,7 +296,8 @@ customRules:
             and ((proc.pname = longhorn-instan and proc.duration < 1000000000)
               or (proc.name = longhorn-instan
                 and (evt.type in (open, openat, openat2, pipe, pipe2, dup, dup2, dup3, fcntl)
-                  or fd.num = 144))))
+                  or fd.num = 144
+                  or (container.image.tag = v1.13.1 and fd.num in (15, 21))))))
         )
       output: Longhorn instance-manager descriptor lifecycle | process=%proc.name
         executable=%proc.exepath parent=%proc.pname pid=%proc.pid tid=%thread.tid

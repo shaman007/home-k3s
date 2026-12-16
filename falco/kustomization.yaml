@@ -9,3 +9,4 @@ configMapGenerator:
 - name: falco-alert-enricher
   files:
   - relay.py=enricher/relay.py
+  - longhorn.py=enricher/longhorn.py

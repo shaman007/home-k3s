@@ -1,15 +1,8 @@
 """Regression cases for identity-based suppression of Falco notifications."""
 
-import importlib.util
 import unittest
-from pathlib import Path
 
-SPEC = importlib.util.spec_from_file_location(
-    "falco_hubble_relay",
-    Path(__file__).resolve().parents[1] / "falco/enricher/relay.py",
-)
-RELAY = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(RELAY)
+from falco.enricher import relay as RELAY
 
 
 def alert(src, dst, tag):

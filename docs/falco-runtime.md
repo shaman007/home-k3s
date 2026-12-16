@@ -58,7 +58,7 @@ particular syscall can be `<NA>`; the failed ten-minute reproduction is not
 evidence that the original network descriptor was harmless.
 
 Sidekick sends Notice to Loki only; Alertmanager remains at Warning. Only the
-scoped Argo and FRR lifecycle diagnostic rules have Notice priority. Additional Warning fields are
+scoped Argo, FRR and Longhorn lifecycle rules have Notice priority. Additional Warning fields are
 removed from Alertmanager identity, preserving grouping. There is no additional
 BPF process, host mount, credential, or automatic refresh. Scope this temporary
 investigation rule back out once the cause is established; check event volume
@@ -320,15 +320,18 @@ the same scope when container name metadata is incomplete.
 ## Temporary Longhorn descriptor investigation
 
 `Longhorn instance-manager descriptor lifecycle` is a Notice-only diagnostic for
-the originally affected Pod
-`longhorn-system/instance-manager-8e7770903fa89374fe9364ff07c7111b`, image
-`docker.io/longhornio/longhorn-instance-manager:v1.13.0`, UID 0. Existing Sidekick
-routing sends Notice to Loki only; unreviewed redirects continue to Alertmanager.
+two reviewed UID 0 containers named `instance-manager` in `longhorn-system`.
+Each Pod is paired with its own `docker.io/longhornio/longhorn-instance-manager` tag.
+
+| Pod | Tag |
+| --- | --- |
+| `instance-manager-8e7770903fa89374fe9364ff07c7111b` | `v1.13.0` |
+| `instance-manager-4d133ecb16263416890559cdf710eba4` | `v1.13.1` |
 
 It records clone/exec/exit for the manager and its direct children, and descriptor
 creation, open/close, connect/accept, pipe, dup and fcntl duplication events for
 the manager and direct children younger than one second. Parent socket/close tracking is
-limited to fd 144 from the original event; parent opens, pipes and duplications
+limited to fd 144 and, on v1.13.1, descriptors 15 and 21. Parent opens, pipes and duplications
 remain visible to identify a different source descriptor on the next launch.
 Failed calls are omitted except connection attempts; non-duplicating fcntl
 calls are omitted. Post-exec names are intentionally not restricted: an unexpected executable must remain observable. The output
@@ -392,11 +395,46 @@ Then publish and verify the chart-managed rule on every node; diagnostics have
 a short gap between overlay removal and publication. The security Warning stays
 enabled throughout. Do not pause Argo reconciliation for this overlay.
 
-Keep this scoped to the affected Pod. An initial broader capture on all managers
+Keep this scoped to the two reviewed Pods. An initial broader capture on all managers
 caused Loki gateway POST rate-limit failures; the final Pod/fd scope restored
 delivery. Check Sidekick destination error counters as well as sensor drops: zero
 sensor drops alone does not prove delivery to Loki. Do not expand this to all
 managers without measuring the resulting event rate.
+
+### Longhorn v1.13.1 loopback redirects (2026-12-16)
+
+On `talos-qlw-pbh` the 15:22:49 and 15:36:09 UTC warnings had no matching
+lifecycle trace. They remain unconfirmed. At 15:39:29 UTC the new diagnostic
+recorded parent 184550 opening `/dev/null` as fd 15 and creating pipe 20/21.
+Child 147053 mapped 15 to stdin and 21 to stdout/stderr, executed
+`/usr/bin/umount` at age 0.263 ms, opened a numeric
+`/tmp/kubelet-detect-safe-umount` probe and exited at 7.660 ms. This sample
+had ordinary file and pipe descriptors.
+
+For this Pod the notification filter in `falco/enricher/longhorn.py` leaves
+Falco and Loki warnings intact. It only considers successful TCP `dup3`
+events before age 1 ms with matching loopback addresses on both ends.
+
+| Address | Service port | Side | Source fd | Destination |
+| --- | --- | --- | --- | --- |
+| `::1` | 8501 | client | 15 | stdin |
+| `127.0.0.1` | 8500 | server | 15 | stdin |
+| `::1` | 8503 | client | 21 | stdout or stderr |
+
+After 350 ms the relay queries the existing Loki gateway for one container
+from 5 ms before to 31 ms after the event. It matches the exact Warning text
+and timestamp and checks the parent setup, child PID and clone time, one
+successful umount exec, probe file and exit within 30 ms. A missing event,
+unexpected endpoint, ambiguous match, timeout or truncated result keeps the
+notification visible. Verify the Alertmanager expiry remains 900 seconds
+when changing Sidekick. Recheck the trace on upgrades. Never extend the
+exception to all loopback sockets.
+
+For temporary diagnosis with the chart rule already present, append a
+condition-only override of the same Notice rule using a Pod-local
+`config.d` file with `rules_files` pointing to the temporary override.
+Validate the merged configuration first, then remove the overlay after
+capture and verify the original six rules are enabled.
 
 ### FRR descriptor 10 and notification time (2026-12-01)
 

@@ -1,4 +1,4 @@
-"""Forward Sidekick alerts unless Hubble confirms the reviewed Argo connection."""
+"""Forward alerts unless a reviewed Argo or Longhorn event is confirmed."""
 
 import datetime as dt
 import ipaddress
@@ -8,6 +8,11 @@ import subprocess  # nosec B404
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+if __package__:
+    from falco.enricher import longhorn
+else:
+    import longhorn
 
 RULE = "Redirect STDOUT/STDIN to Network Connection in Container"
 CONTROLLER = "argocd-application-controller"
@@ -151,6 +156,9 @@ def filter_alerts(alerts, lookup=query):
     """Preserve all alerts outside the exact confirmed exception."""
     forwarded = []
     for alert in alerts:
+        if longhorn.confirmed(alert):
+            print("confirmed Longhorn mount probe; retained in Falco/Loki", flush=True)
+            continue
         try:
             key = candidate(alert)
             if key and confirms(lookup(key), key):
@@ -176,9 +184,11 @@ class Relay(BaseHTTPRequestHandler):
     """Receive Sidekick Alertmanager requests over pod-local loopback."""
 
     def do_GET(self):  # pylint: disable=invalid-name
+        """Expose no read endpoints."""
         self.send_error(404)
 
     def do_POST(self):  # pylint: disable=invalid-name
+        """Filter only alerts received at the Sidekick endpoint."""
         if self.path != "/api/v2/alerts":
             self.send_error(404)
             return
