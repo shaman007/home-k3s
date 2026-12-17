@@ -12,8 +12,18 @@ import unittest
 
 import yaml
 
+from tests.runtime_binary import fixture_binary
+
 ROOT = Path(__file__).resolve().parents[1]
-AMTOOL = os.environ.get("AMTOOL_BINARY") or shutil.which("amtool")
+
+AMTOOL = (
+    fixture_binary("AMTOOL_BINARY")
+    if os.environ.get("AMTOOL_BINARY")
+    else shutil.which(
+        "amtool",
+        path=f"{Path.home()}/.local/bin:{Path.home()}/bin:/usr/local/bin:/usr/bin:/bin",
+    )
+)
 
 
 def fixture(name, **labels):
@@ -48,7 +58,9 @@ class EmailLanguageTests(unittest.TestCase):
     def test_email_probe_does_not_notify_telegram(self):
         """Verify email probe does not notify telegram."""
         cm = yaml.safe_load(
-            (ROOT / "metrics/kubernetes-prometheus/config-map-alertmanager-config.yaml").read_text()
+            (
+                ROOT / "metrics/kubernetes-prometheus/config-map-alertmanager-config.yaml"
+            ).read_text()
         )
         config = yaml.safe_load(cm["data"]["config.yml"])
         route = config["route"]["routes"][0]
@@ -91,6 +103,7 @@ class EmailRenderingTests(unittest.TestCase):
                     "--template.type=" + ("html" if part == "html" else "text"),
                     '--template.text={{ template "homelab.email.' + part + '" . }}',
                 ],
+                timeout=30,
                 check=True,
                 capture_output=True,
                 text=True,
@@ -182,7 +195,8 @@ class EmailRenderingTests(unittest.TestCase):
         """Verify target down subject identifies the source."""
         data = fixture("TargetDown", job="alertmanager")
         self.assertEqual(
-            "Review · Monitoring target unreachable · alertmanager", self.render(data, "subject")
+            "Review · Monitoring target unreachable · alertmanager",
+            self.render(data, "subject"),
         )
 
     def test_critical_and_unknown_rules_keep_useful_context(self):

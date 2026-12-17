@@ -76,21 +76,9 @@ release tags `v5.0.0`. Retain both customizations: configurable `MAX_TOOT_CHARS`
 (5000 in this instance) and exclusive-list exclusion for followed hashtags.
 Its guarded replacements must pass against the actual 5.0.0 source and image.
 
-After the user publishes the Dockerfiles change, generate a one-off signed,
-AMD64-only build Job from the existing builder, pinned to that full commit SHA:
-
-```sh
-python3 tools/bootstrap/prepare_mastodon_5.py \
-  --dockerfiles-ref FULL_PUBLISHED_DOCKERFILES_SHA --output /tmp/mastodon-500-build
-```
-
-Review `/tmp/mastodon-500-build/build-job.yaml`. It builds only `mastodon`, uses
-the existing OpenBao-backed registry/signing Secret mounts and publishes tag
-`v5.0.0-<first 12 source SHA characters>`. Starting this privileged Job and
-publishing its image require authorization. Do not start the general CronJob,
-which would build every image. Never use a guessed digest or reuse 4.7.6's digest.
-Require build success, Cosign read-back verification and actual version/patch
-checks before accepting the custom image.
+The one-off builder used the published Dockerfiles commit above and built
+only Mastodon. It used the existing OpenBao-backed registry and signing mounts.
+The version-specific generator was retired after the upgrade.
 
 Streaming uses upstream 5.0.0 through Harbor's GHCR proxy. The upstream AMD64
 manifest was verified as
@@ -99,19 +87,9 @@ The same manifest was read successfully through Harbor by digest. Before
 maintenance verify an actual pull of all layers on the target nodes; manifest
 availability alone does not prove a complete image pull.
 
-Generate a reviewable candidate after obtaining the signed Rails image digest:
-
-```sh
-python3 tools/bootstrap/prepare_mastodon_5.py \
-  --image harbor.andreybondarenko.com/library/mastodon:v5.0.0-SOURCE12@sha256:VERIFIED_DIGEST \
-  --output /tmp/mastodon-500-runtime
-```
-
-Output is outside Argo's watched directories. It includes all native resources
-and the aligned spam-list CronJob. It deliberately enables pending migrations
-only in web's `migrate-schema` init. Never copy/publish this candidate as an
-ordinary unattended image update. Legacy `mastodon-values.yaml` remains the
-4.7.6 rollback/comparison baseline; it is not the active application source.
+The offline candidate aligned the native resources and spam-list CronJob.
+It enabled pending migrations only in the web migration init container.
+The execution record above describes the separate Job used in production.
 
 ## Authorized maintenance sequence
 

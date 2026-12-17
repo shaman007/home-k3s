@@ -130,6 +130,33 @@ def verify(before, after, selected):
         raise ValueError("Проверка результата: изменилась длительность.")
 
 
+def copy_streams(source, selected, temporary, suffix):
+    """Remux selected streams and mark the retained audio as English."""
+    command = [
+        executable("ffmpeg"),
+        "-hide_banner",
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-stats",
+        "-y",
+        "-i",
+        str(source),
+    ]
+    for stream in selected:
+        command += ["-map", f"0:{stream['index']}"]
+    command += ["-map_metadata", "0", "-map_chapters", "0", "-c", "copy"]
+    for index, stream in enumerate(
+        s for s in selected if s.get("codec_type") == "audio"
+    ):
+        command += [f"-metadata:s:a:{index}", "language=eng"]
+    command += ["-f", FORMATS[suffix], str(temporary)]
+    result = subprocess.run(command, check=False)  # nosec B603
+    if result.returncode:
+        raise ValueError("FFmpeg завершился с ошибкой; оригинал сохранён.")
+
+
 def remux(source, data, selected, output, replace):
     """Write and inspect a temporary file before publishing; never overwrite output."""
     suffix = source.suffix.lower()
@@ -150,29 +177,7 @@ def remux(source, data, selected, output, replace):
     os.close(fd)
     temporary = Path(name)
     try:
-        command = [
-            executable("ffmpeg"),
-            "-hide_banner",
-            "-nostdin",
-            "-v",
-            "error",
-            "-xerror",
-            "-stats",
-            "-y",
-            "-i",
-            str(source),
-        ]
-        for stream in selected:
-            command += ["-map", f"0:{stream['index']}"]
-        command += ["-map_metadata", "0", "-map_chapters", "0", "-c", "copy"]
-        for index, stream in enumerate(
-            s for s in selected if s.get("codec_type") == "audio"
-        ):
-            command += [f"-metadata:s:a:{index}", "language=eng"]
-        command += ["-f", FORMATS[suffix], str(temporary)]
-        result = subprocess.run(command, check=False)  # nosec B603
-        if result.returncode:
-            raise ValueError("FFmpeg завершился с ошибкой; оригинал сохранён.")
+        copy_streams(source, selected, temporary, suffix)
         verify(data, probe(temporary), selected)
         current = source.stat()
         if (

@@ -86,6 +86,26 @@ def reviewed_macro_matches(macros, name, event):
     return result
 
 
+def longhorn_redirect_event():
+    """Reproduce the observed Longhorn mount check before exec."""
+    # Network-labelled recurrence captured on 2026-11-30: this exact child
+    # subsequently exec'd umount and checked kubelet-detect-safe-umount.
+    return {
+        "evt.type": "dup3", "evt.rawres": 0, "evt.rawarg.oldfd": 33,
+        "fd.num": 0, "fd.type": "ipv4", "fd.l4proto": "tcp",
+        "fd.is_server": True, "fd.cip": "10.42.1.14",
+        "fd.sip": "10.42.1.240", "fd.sport": 8501,
+        "k8s.ns.name": "longhorn-system",
+        "k8s.pod.name": "instance-manager-8e7770903fa89374fe9364ff07c7111b",
+        "container.name": "instance-manager",
+        "container.image.repository": "docker.io/longhornio/longhorn-instance-manager",
+        "container.image.tag": "v1.13.0", "user.uid": 0,
+        "proc.name": "longhorn-instan", "proc.pname": "longhorn-instan",
+        "proc.exepath": "/usr/local/bin/longhorn-instance-manager",
+        "proc.duration": 75421,
+    }
+
+
 class FalcoRuntimeTest(unittest.TestCase):
     """These are security/coverage contracts, not proof of actual BPF attachment."""
 
@@ -325,25 +345,13 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertIn("%proc.exepath", rule["output"])
 
     def test_longhorn_preexec_exception_preserves_unreviewed_redirects(self):
-        values = yaml.safe_load((ROOT / "falco/values.yaml").read_text())
-        rules = yaml.safe_load(values["customRules"]["runtime-safe-output.yaml"])
+        """Limit pre-exec exceptions to the reviewed Longhorn redirects."""
+        rules = yaml.safe_load(
+            yaml.safe_load((ROOT / "falco/values.yaml").read_text())
+            ["customRules"]["runtime-safe-output.yaml"]
+        )
         macros = {r["macro"]: r["condition"] for r in rules if "macro" in r}
-        # Network-labelled recurrence captured on 2026-11-30: this exact child
-        # subsequently exec'd umount and checked kubelet-detect-safe-umount.
-        event = {
-            "evt.type": "dup3", "evt.rawres": 0, "evt.rawarg.oldfd": 33,
-            "fd.num": 0, "fd.type": "ipv4", "fd.l4proto": "tcp",
-            "fd.is_server": True, "fd.cip": "10.42.1.14",
-            "fd.sip": "10.42.1.240", "fd.sport": 8501,
-            "k8s.ns.name": "longhorn-system",
-            "k8s.pod.name": "instance-manager-8e7770903fa89374fe9364ff07c7111b",
-            "container.name": "instance-manager",
-            "container.image.repository": "docker.io/longhornio/longhorn-instance-manager",
-            "container.image.tag": "v1.13.0", "user.uid": 0,
-            "proc.name": "longhorn-instan", "proc.pname": "longhorn-instan",
-            "proc.exepath": "/usr/local/bin/longhorn-instance-manager",
-            "proc.duration": 75421,
-        }
+        event = longhorn_redirect_event()
         def excluded(candidate):
             return any(reviewed_macro_matches(macros, name, candidate) for name in (
                 "metallb_reviewed_preexec_stdin",

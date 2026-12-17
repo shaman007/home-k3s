@@ -67,6 +67,7 @@ class HubbleRelayTests(unittest.TestCase):
     """Keep warnings visible whenever identity evidence is incomplete."""
 
     def test_pod_ip_and_version_change(self):
+        """Follow pod address and version changes during rollout."""
         for src, dst, tag in [
             ("10.42.1.83", "10.42.1.155", "v3.6.4"),
             ("10.42.0.45", "10.42.2.19", "v4.0.1"),
@@ -75,6 +76,7 @@ class HubbleRelayTests(unittest.TestCase):
             self.assertEqual([], RELAY.filter_alerts([item], lambda key: [flow(key)]))
 
     def test_wrong_peer_and_missing_or_ambiguous_evidence_stay_visible(self):
+        """Keep alerts visible when peer evidence is missing or ambiguous."""
         item = alert("10.42.1.83", "10.42.1.155", "v3.6.4")
         key = RELAY.candidate(item)
         valid = flow(key)
@@ -91,16 +93,17 @@ class HubbleRelayTests(unittest.TestCase):
             [
                 flow(
                     key,
-                    destination=endpoint(
-                        RELAY.REPO, "Deployment", "argocd-repo-server-other"
-                    ),
+                    destination=endpoint(RELAY.REPO, "Deployment", "argocd-repo-server-other"),
                 )
             ],
             [flow(key, trace_observation_point="FROM_ENDPOINT")],
         ):
-            self.assertEqual([item], RELAY.filter_alerts([item], lambda _, records=records: records))
+            self.assertEqual(
+                [item], RELAY.filter_alerts([item], lambda _, records=records: records)
+            )
 
     def test_lookup_failure_and_non_candidate_stay_visible(self):
+        """Preserve alerts on lookup failure and outside the candidate set."""
         item = alert("10.42.1.83", "10.42.1.155", "v3.6.4")
         other = {**item, "labels": {**item["labels"], "k8s_ns_name": "monitoring"}}
 

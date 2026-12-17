@@ -1,5 +1,6 @@
 """Exercise the shipped pod-log pipeline with the real local Alloy binary."""
 
+import http.client
 import json
 import os
 import socket
@@ -7,7 +8,6 @@ import subprocess  # nosec B404
 import tempfile
 import time
 import unittest
-import urllib.request
 from pathlib import Path
 
 import yaml
@@ -24,6 +24,49 @@ def free_port():
         return sock.getsockname()[1]
 
 
+def push_entries(port, cases):
+    """Send fixture streams only to the loopback listener without following redirects."""
+    payload = {
+        "streams": [
+            {
+                "stream": scope,
+                "values": [[str(time.time_ns() + i), line]],
+            }
+            for i, (scope, line) in enumerate(cases)
+        ]
+    }
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request(
+            "POST", "/loki/api/v1/push", body=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with connection.getresponse() as response:
+            return response.status
+    finally:
+        connection.close()
+
+
+def pipeline_config(source_port):
+    """Connect the shipped processing stages to a local source and echo sink."""
+    shipped = yaml.safe_load(
+        (ROOT / "loki/alloy/config-map-alloy-config.yaml").read_text()
+    )["data"]["config.alloy"]
+    pipeline = shipped[
+        shipped.index('loki.process "kubernetes_pods"') : shipped.index(
+            'loki.source.kubernetes "kubernetes_pods"'
+        )
+    ].replace("loki.write.default.receiver", "loki.echo.fixture.receiver")
+    return (
+        'logging {\n format = "json"\n}\n'
+        + pipeline
+        + 'loki.echo "fixture" {}\n'
+        + 'loki.source.api "fixture" {\n http {\n'
+        + f' listen_address = "127.0.0.1"\n listen_port = {source_port}\n'
+        + "}\n forward_to = [loki.process.kubernetes_pods.receiver]\n}\n"
+    )
+
+
 @unittest.skipUnless(
     os.environ.get("ALLOY_BINARY"), "set ALLOY_BINARY for real pipeline"
 )
@@ -32,23 +75,7 @@ class PodLogPipelineTests(unittest.TestCase):
 
     def test_immich_oversize_entry_and_scope(self):
         """Keep a marked prefix while preserving ordinary and unrelated entries."""
-        shipped = yaml.safe_load(
-            (ROOT / "loki/alloy/config-map-alloy-config.yaml").read_text()
-        )["data"]["config.alloy"]
-        pipeline = shipped[
-            shipped.index('loki.process "kubernetes_pods"') : shipped.index(
-                'loki.source.kubernetes "kubernetes_pods"'
-            )
-        ].replace("loki.write.default.receiver", "loki.echo.fixture.receiver")
         source_port, http_port = free_port(), free_port()
-        config = (
-            'logging {\n format = "json"\n}\n'
-            + pipeline
-            + 'loki.echo "fixture" {}\n'
-            + 'loki.source.api "fixture" {\n http {\n'
-            + f' listen_address = "127.0.0.1"\n listen_port = {source_port}\n'
-            + "}\n forward_to = [loki.process.kubernetes_pods.receiver]\n}\n"
-        )
         huge = "IMMICH-START " + "x" * 1033801
         labels = {
             "namespace": "immich",
@@ -61,7 +88,7 @@ class PodLogPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
             path = directory / "config.alloy"
-            path.write_text(config)
+            path.write_text(pipeline_config(source_port))
             with (directory / "log").open("w+") as log:  # noqa: SIM117
                 # Keep the child process lifetime inside its log-file lifetime.
                 with subprocess.Popen(  # nosec B603
@@ -83,22 +110,7 @@ class PodLogPipelineTests(unittest.TestCase):
                             f"http://127.0.0.1:{http_port}/-/ready",
                             timeout=10,
                         )
-                        payload = {
-                            "streams": [
-                                {
-                                    "stream": scope,
-                                    "values": [[str(time.time_ns() + i), line]],
-                                }
-                                for i, (scope, line) in enumerate(cases)
-                            ]
-                        }
-                        request = urllib.request.Request(
-                            f"http://127.0.0.1:{source_port}/loki/api/v1/push",
-                            data=json.dumps(payload).encode(),
-                            headers={"Content-Type": "application/json"},
-                        )
-                        with urllib.request.urlopen(request, timeout=5) as response:
-                            self.assertEqual(204, response.status)
+                        self.assertEqual(204, push_entries(source_port, cases))
                         deadline = time.monotonic() + 5
                         while time.monotonic() < deadline:
                             log.seek(0)

@@ -8,7 +8,7 @@ import shutil
 import subprocess  # nosec B404
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -32,6 +32,13 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+@contextmanager
+def media_directory():
+    """Keep generated files together until the test finishes."""
+    with tempfile.TemporaryDirectory() as directory:
+        yield Path(directory)
+
+
 @unittest.skipUnless(
     shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required"
 )
@@ -41,9 +48,7 @@ class AudioTracksTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(redirect_stdout(io.StringIO()))
         self.enterContext(redirect_stderr(io.StringIO()))
-        self.directory = tempfile.TemporaryDirectory()
-        self.addCleanup(self.directory.cleanup)
-        self.folder = Path(self.directory.name)
+        self.folder = self.enterContext(media_directory())
 
     def fixture(self, suffix=".mkv", languages=("rus", "eng", "eng")):
         """Create video plus distinct audio, and MKV subtitles/chapters/attachment."""
@@ -130,6 +135,7 @@ class AudioTracksTests(unittest.TestCase):
         return [p["data_hash"] for p in json.loads(result.stdout)["packets"]]
 
     def test_mkv_preserves_video_english_subtitles_chapters_and_attachment(self):
+        """Preserve MKV video, English audio, subtitles, chapters and attachments."""
         source = self.fixture()
         original = digest(source)
         self.assertEqual(audio_tracks.main([str(source)]), 0)
@@ -157,6 +163,7 @@ class AudioTracksTests(unittest.TestCase):
         self.assertEqual(self.packets(source, "s:0"), self.packets(output, "s:0"))
 
     def test_mp4_replace_keeps_original_backup_and_refuses_existing_backup(self):
+        """Preserve the original MP4 and refuse to overwrite a backup."""
         source = self.fixture(".mp4")
         original = digest(source)
         self.assertEqual(
@@ -185,6 +192,7 @@ class AudioTracksTests(unittest.TestCase):
         self.assertEqual(digest(Path(str(source) + ".bak")), original)
 
     def test_unknown_language_refuses_automatic_write_but_accepts_explicit_id(self):
+        """Require explicit selection when language metadata is ambiguous."""
         source = self.fixture(languages=("rus", "und", "eng"))
         original = digest(source)
         self.assertEqual(audio_tracks.main([str(source), "--keep-english"]), 1)
@@ -207,6 +215,7 @@ class AudioTracksTests(unittest.TestCase):
         )
 
     def test_missing_english_and_existing_output_leave_files_untouched(self):
+        """Refuse missing English tracks and existing destinations without writes."""
         source = self.fixture(languages=("rus", "fra", "deu"))
         original = digest(source)
         self.assertEqual(audio_tracks.main([str(source), "--keep-english"]), 1)
@@ -220,6 +229,7 @@ class AudioTracksTests(unittest.TestCase):
         self.assertEqual(digest(source), original)
 
     def test_failed_validation_never_replaces_original_or_leaves_temp_file(self):
+        """Clean up temporary files and retain the original on validation failure."""
         source = self.fixture()
         original = digest(source)
         with patch.object(
@@ -233,6 +243,7 @@ class AudioTracksTests(unittest.TestCase):
         self.assertFalse(list(self.folder.glob(".audio-tracks-*")))
 
     def test_broken_file_and_non_audio_id_are_rejected(self):
+        """Reject unreadable media and selections outside the audio streams."""
         broken = self.folder / "broken.mkv"
         broken.write_bytes(bytes(1024))
         self.assertEqual(

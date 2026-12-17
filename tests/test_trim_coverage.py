@@ -80,7 +80,9 @@ class TrimCoverageTest(unittest.TestCase):
                 self.assertFalse(self.check(jobs=[])["passed"])
                 self.volume["metadata"]["labels"].clear()
                 self.assertFalse(self.check()["passed"])
-                self.volume["metadata"]["labels"]["recurring-job.longhorn.io/trim-daily-a"] = "enabled"
+                self.volume["metadata"]["labels"]["recurring-job.longhorn.io/trim-daily-a"] = (
+                    "enabled"
+                )
                 self.pvc["spec"]["volumeMode"] = "Block"
                 self.assertFalse(self.check()["passed"])
                 del self.pvc["spec"]["volumeMode"]

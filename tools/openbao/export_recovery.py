@@ -123,6 +123,7 @@ def save(path, data):
 
 
 def main():
+    """Collect and verify the recovery archive without printing its contents."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()

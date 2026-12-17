@@ -9,6 +9,15 @@ import yaml
 from tools.ci.ci_yaml import UniqueKeyLoader
 
 
+def load_fixture(loader, text):
+    """Exercise each constructor directly and release native parser resources."""
+    parser = loader(text)
+    try:
+        return parser.get_single_data()
+    finally:
+        parser.dispose()
+
+
 class YamlIntegerLimitTests(unittest.TestCase):
     """Exercise both Python and libyaml-backed safe constructors."""
 
@@ -24,9 +33,9 @@ class YamlIntegerLimitTests(unittest.TestCase):
             for loader in loaders:
                 with self.subTest(loader=loader.__name__):
                     with self.assertRaises(yaml.constructor.ConstructorError):
-                        yaml.load("value: " + ":".join(["1"] * 321), Loader=loader)
+                        load_fixture(loader, "value: " + ":".join(["1"] * 321))
                     self.assertEqual(
-                        yaml.load("value: 1:02:03", Loader=loader),
+                        load_fixture(loader, "value: 1:02:03"),
                         {"value": 3723},
                     )
 
