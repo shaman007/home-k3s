@@ -115,6 +115,14 @@
   ],
   "packageRules": [
     {
+      "description": "Track indirect x/net updates in the GoDaddy webhook",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["tools/godaddy-webhook/go.mod"],
+      "matchDepTypes": ["indirect"],
+      "matchPackageNames": ["golang.org/x/net"],
+      "enabled": true
+    },
+    {
       "description": "Keep SeaweedFS deployment and bootstrap recovery identities in the same PR",
       "matchDatasources": [
         "docker"
