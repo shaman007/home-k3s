@@ -29,6 +29,20 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Check GoDaddy webhook license exclusions
+        working-directory: tools/godaddy-webhook
+        shell: bash
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+          GOWORK: "off"
+        run: |
+          version=$(sed -nE 's/^FROM golang:([0-9]+\.[0-9]+\.[0-9]+) AS build$/\1/p' Dockerfile)
+          export GOTOOLCHAIN="go${version:?Review the webhook builder version}"
+          go version
+          go list -mod=readonly -deps -json main.go | jq -c . | python3 ../ci/check_webhook_licenses.py
+
       - name: Install hostname inventory dependency
         run: |
           pin="$(python tools/ci/tool_pins.py ripgrep)"

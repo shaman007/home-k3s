@@ -2,11 +2,11 @@
 
 import base64
 import hashlib
-from pathlib import Path
 import runpy
 import stat
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import yaml
@@ -50,6 +50,8 @@ class WebhookBuildManifestTest(unittest.TestCase):
             self.assertEqual(config["metadata"]["name"], "godaddy-webhook-build-" + digest)
             self.assertEqual(job["metadata"]["name"], config["metadata"]["name"])
             self.assertFalse(job["spec"]["template"]["spec"]["automountServiceAccountToken"])
+            # The PowerPC license exclusion was reviewed only for amd64 builds.
+            self.assertEqual(job["spec"]["template"]["spec"]["nodeSelector"]["kubernetes.io/arch"], "amd64")
 
 
 if __name__ == "__main__":

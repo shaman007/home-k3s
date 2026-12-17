@@ -102,3 +102,28 @@ Verified after reloading revision `17d8a555`: **Active 0, Ignored 5** (the four
 new exceptions plus the existing architecture-excluded x/crypto exception).
 Earlier statements above that no external rule was modified describe the initial
 review, before this disposition was applied.
+
+## CI check for the reviewed license exclusions
+
+On 2026-12-17, FOSSA scan 139464998 of home-k3s revision `16dcfb65` had
+four CC-BY-SA findings for x/text v0.44.0 and one openssl-ssleay finding
+for x/crypto v0.60.0. All five ignores are project- and version-specific.
+The Free plan does not include automatic ignore rules for future versions.
+
+The Validate Kubernetes workflow checks the linux/amd64, CGO-disabled
+production inputs after dependency changes. To repeat from this directory
+with the Dockerfile's Go version, run in Bash with jq and Python 3:
+
+```bash
+set -eo pipefail
+version=$(sed -nE 's/^FROM golang:([0-9]+\.[0-9]+\.[0-9]+) AS build$/\1/p' Dockerfile)
+export GOTOOLCHAIN="go${version:?Review the webhook builder version}"
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOWORK=off go list -mod=readonly -deps -json main.go |
+  jq -c . | python3 ../ci/check_webhook_licenses.py
+```
+
+The check looks for known license markers in selected sources, assembly and
+embedded files. It also rejects the testtext package, the PowerPC assembly
+file and missing or replaced modules. Review any new FOSSA file matches
+against the actual build before renewing an exception. CI does not change
+FOSSA policy or grant exceptions.
