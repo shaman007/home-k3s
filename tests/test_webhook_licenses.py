@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
@@ -15,6 +16,7 @@ class WebhookBuildInputsTest(unittest.TestCase):
     """Keep the license review aligned with the actual container build."""
 
     def test_build_scope(self):
+        """Match the license scan platform and inputs to the production image."""
         workflow = yaml.safe_load(
             (ROOT / ".github/workflows/validate-k8s.yml").read_text(encoding="utf-8")
         )
@@ -36,21 +38,30 @@ class WebhookBuildInputsTest(unittest.TestCase):
         self.assertEqual(
             [line for line in runtime.splitlines() if line.startswith(("COPY ", "ADD "))],
             [
-                "COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt",
+                "COPY --from=build /etc/ssl/certs/ca-certificates.crt "
+                "/etc/ssl/certs/ca-certificates.crt",
                 "COPY --from=build /godaddy-webhook /godaddy-webhook",
             ],
         )
 
 
+@contextmanager
+def source_directory():
+    """Provide one safe Go source file and remove all test inputs on exit."""
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "safe.go").write_text("package safe", encoding="utf-8")
+        yield root
+
+
 class WebhookLicenseTests(unittest.TestCase):
+    """Check which module files require a new license review."""
+
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
-        (self.root / "safe.go").write_text("package safe", encoding="utf-8")
+        self.root = self.enterContext(source_directory())
         self.packages = [
             {
-                "Dir": temp.name,
+                "Dir": str(self.root),
                 "ImportPath": name + "/example",
                 "GoFiles": ["safe.go"],
                 "Module": {"Path": name, "Version": "v0.99.0"},
@@ -59,11 +70,13 @@ class WebhookLicenseTests(unittest.TestCase):
         ]
 
     def test_excluded_files_are_not_build_inputs(self):
+        """Ignore test and architecture-specific files excluded by Go."""
         self.packages[0]["TestGoFiles"] = ["normalize_test.go"]
         self.packages[1]["IgnoredOtherFiles"] = ["chacha_ppc64x.s"]
         check(self.packages)
 
     def test_selected_matches_require_review(self):
+        """Flag license markers and excluded assembly when selected for the build."""
         for index, field, filename, content in (
             (0, "GoFiles", "new.go", "// https://creativecommons.org/licenses/by-sa/3.0/"),
             (0, "EmbedFiles", "fixture", "CC-BY-SA-2.5"),
@@ -78,6 +91,7 @@ class WebhookLicenseTests(unittest.TestCase):
                     check([package, self.packages[1 - index]])
 
     def test_missing_replaced_or_test_package_requires_review(self):
+        """Reject incomplete dependency graphs, replacements and test fixtures."""
         with self.assertRaisesRegex(ValueError, "No build inputs"):
             check(self.packages[1:])
         self.packages[0]["ImportPath"] = TEXT + "/internal/testtext"

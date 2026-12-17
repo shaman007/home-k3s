@@ -20,6 +20,26 @@ SPEC.loader.exec_module(KEY)
 class MailStorageKeyTests(unittest.TestCase):
     """Verify exclusive recovery exports and compare-and-set initialization."""
 
+    def test_cli_selects_only_known_storage_paths(self):
+        """Map application names to fixed KV paths before starting recovery."""
+        for name in ("mail", "nextcloud"):
+            with (
+                self.subTest(application=name),
+                patch("sys.argv", ["key", "--application", name, "--export", "/not-used"]),
+                patch.object(KEY, "prepare") as prepare,
+            ):
+                KEY.main()
+                prepare.assert_called_once_with("/not-used", False, f"kv/{name}-storage")
+        with (
+            patch("sys.argv", ["key", "--application", "kv/other", "--export", "/not-used"]),
+            patch("sys.stderr"),
+            patch.object(KEY, "prepare") as prepare,
+            self.assertRaises(SystemExit) as error,
+        ):
+            KEY.main()
+        self.assertEqual(error.exception.code, 2)
+        prepare.assert_not_called()
+
     def test_unknown_storage_path_is_rejected_before_export(self):
         """Refuse an unrelated KV path before reading or exporting a key."""
         with patch.object(KEY, "vault") as vault, patch.object(KEY, "export_new") as export:

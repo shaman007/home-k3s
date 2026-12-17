@@ -97,6 +97,28 @@ class MailVolumeTrimTests(unittest.TestCase):
             self.assertNotIn(b"fixture", args)
             self.assertEqual(run.call_args.kwargs, {"payload": b"fixture"})
 
+    def test_cli_selects_only_known_trim_profiles(self):
+        """Use the same approved profile for validation and key retrieval."""
+        for name in ("mail", "nextcloud"):
+            with (
+                self.subTest(application=name),
+                patch("sys.argv", ["trim", "--enable", "--application", name]),
+                patch.object(TRIM, "validated_targets", return_value=[]) as targets,
+                patch.object(TRIM, "passphrase") as fetch,
+            ):
+                TRIM.main()
+                targets.assert_called_once_with(name)
+                fetch.assert_called_once_with(TRIM.PROFILES[name], "kubernetes")
+        with (
+            patch("sys.argv", ["trim", "--application", "other"]),
+            patch("sys.stderr"),
+            patch.object(TRIM, "validated_targets") as targets,
+            self.assertRaises(SystemExit) as error,
+        ):
+            TRIM.main()
+        self.assertEqual(error.exception.code, 2)
+        targets.assert_not_called()
+
     def test_unknown_clients_and_paths_never_start_a_process(self):
         """Refuse unexpected commands and KV paths before calling the CLI."""
         with patch.object(TRIM.subprocess, "run") as command:

@@ -226,8 +226,10 @@ def main():
     parser.add_argument("--key-source", choices=("kubernetes", "openbao"), default="kubernetes")
     parser.add_argument("--enable", action="store_true")
     args = parser.parse_args()
-    scope = PROFILES[args.application]
-    targets = validated_targets(args.application)
+    # Select a trusted profile before constructing any Kubernetes or Vault arguments.
+    application = next(name for name in PROFILES if name == args.application)
+    scope = PROFILES[application]
+    targets = validated_targets(application)
     key = None
     if args.enable:
         key = passphrase(scope, args.key_source)

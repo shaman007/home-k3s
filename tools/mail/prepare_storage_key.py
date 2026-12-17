@@ -113,7 +113,8 @@ def main():
     )
     args = parser.parse_args()
     try:
-        prepare(args.export, args.create, KV_PATHS[args.application])
+        kv_path = next(path for name, path in KV_PATHS.items() if name == args.application)
+        prepare(args.export, args.create, kv_path)
     except (RuntimeError, ValueError, OSError, KeyError, subprocess.SubprocessError):
         parser.exit(
             1,

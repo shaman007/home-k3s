@@ -49,9 +49,10 @@ class WebhookBuildManifestTest(unittest.TestCase):
             digest = hashlib.sha256(source).hexdigest()[:12]
             self.assertEqual(config["metadata"]["name"], "godaddy-webhook-build-" + digest)
             self.assertEqual(job["metadata"]["name"], config["metadata"]["name"])
-            self.assertFalse(job["spec"]["template"]["spec"]["automountServiceAccountToken"])
+            pod = job["spec"]["template"]["spec"]
+            self.assertFalse(pod["automountServiceAccountToken"])
             # The PowerPC license exclusion was reviewed only for amd64 builds.
-            self.assertEqual(job["spec"]["template"]["spec"]["nodeSelector"]["kubernetes.io/arch"], "amd64")
+            self.assertEqual(pod["nodeSelector"]["kubernetes.io/arch"], "amd64")
 
 
 if __name__ == "__main__":
