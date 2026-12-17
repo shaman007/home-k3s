@@ -1,0 +1,17 @@
+FROM harbor.andreybondarenko.com/dockerhub/qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+
+# Supply both containers from one signed image. Nothing edits passwd at runtime.
+RUN apk add --no-cache curl iproute2-minimal setpriv wireguard-tools-wg && \
+    addgroup -g 1000 vpn && adduser -D -H -u 1000 -G vpn vpn && \
+    command -v iptables-nft && command -v wg && command -v ip && \
+    apk add --no-cache --virtual .caps libcap-setcap && \
+    mkdir -p /usr/local/bin && \
+    cp "$(command -v setpriv)" /usr/local/bin/vpn-exec && \
+    setcap cap_net_admin=ep /usr/local/bin/vpn-exec && \
+    apk del .caps
+
+# containerd clears ambient capabilities. Carry only the NET_ADMIN permission
+# already granted by the Pod across exec into Gluetun and its firewall tools.
+USER 1000:1000
+ENTRYPOINT ["/usr/local/bin/vpn-exec", "--inh-caps=+net_admin", "--ambient-caps=+net_admin", "--"]
+CMD ["/gluetun-entrypoint"]

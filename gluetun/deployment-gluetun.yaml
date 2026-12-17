@@ -20,15 +20,43 @@ spec:
       priorityClassName: homelab-standard
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
+      # Try public hostnames before cluster search suffixes over the VPN.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
       securityContext:
-        runAsUser: 0
-        runAsGroup: 0
-        runAsNonRoot: false
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: prepare-dns
+          image: harbor.andreybondarenko.com/library/gluetun-nonroot:67dfe88cfa66@sha256:40173544073a1ba658730d13e5872270df316504692a5ecdfc80e97b6d392b1d
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              mkdir -p /tmp/gluetun
+              cp /etc/resolv.conf /tmp/resolv.conf
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: gluetun
-          image: harbor.andreybondarenko.com/dockerhub/qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+          image: harbor.andreybondarenko.com/library/gluetun-nonroot:67dfe88cfa66@sha256:40173544073a1ba658730d13e5872270df316504692a5ecdfc80e97b6d392b1d
           env:
             # Use the exact downloaded peer, not the provider server database.
             - name: VPN_SERVICE_PROVIDER
@@ -39,7 +67,7 @@ spec:
               value: "on"
             - name: VPN_PORT_FORWARDING_PROVIDER
               value: protonvpn
-            # Keep the UID 1000 status file outside /tmp/gluetun (mode 0644).
+            # Both status files are owned by the process UID and GID.
             - name: VPN_PORT_FORWARDING_STATUS_FILE
               value: /tmp/forwarded_port
             - name: HTTP_CONTROL_SERVER_AUTH_CONFIG_FILEPATH
@@ -62,12 +90,10 @@ spec:
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
-            # Gluetun creates its internal user in /etc/passwd at startup.
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
-              # Native port forwarding chowns its status file to PUID/PGID.
-              add: [NET_ADMIN, CHOWN]
+              add: [NET_ADMIN]
           resources:
             requests:
               cpu: 50m
@@ -94,22 +120,23 @@ spec:
               mountPath: /dev/net/tun
             - name: tmp
               mountPath: /tmp
+            - name: tmp
+              mountPath: /etc/resolv.conf
+              subPath: resolv.conf
+            - name: runtime
+              mountPath: /run
             - name: gateway-script
               mountPath: /opt/gateway
               readOnly: true
         - name: wireguard-gateway
-          image: harbor.andreybondarenko.com/dockerhub/linuxserver/wireguard@sha256:cec2e8d6ea0502079f8f175e5bfe07f4d89511cd036a3536fe2a5e3d117df4cb
-          command:
-          - /bin/sh
-          - /opt/gateway/gateway.sh
+          image: harbor.andreybondarenko.com/library/gluetun-nonroot:67dfe88cfa66@sha256:40173544073a1ba658730d13e5872270df316504692a5ecdfc80e97b6d392b1d
+          # Keep the image entrypoint so network tools inherit NET_ADMIN.
+          args: [/bin/sh, /opt/gateway/gateway.sh]
           ports:
           - name: wg-local
             containerPort: 51821
             protocol: UDP
           securityContext:
-            runAsUser: 0
-            runAsGroup: 0
-            runAsNonRoot: false
             privileged: false
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -125,7 +152,9 @@ spec:
             limits:
               memory: 128Mi
           volumeMounts:
-          - name: wireguard
+          - name: runtime
+            mountPath: /run
+          - name: ingress
             mountPath: /run/wireguard
             readOnly: true
           - name: gateway-script
@@ -145,7 +174,20 @@ spec:
         - name: wireguard
           secret:
             secretName: gluetun-wireguard
-            defaultMode: 0400
+            defaultMode: 0440
+            items:
+              - key: wg0.conf
+                path: wg0.conf
+        - name: ingress
+          secret:
+            secretName: gluetun-wireguard
+            defaultMode: 0440
+            items:
+              - key: ingress.conf
+                path: ingress.conf
+        - name: runtime
+          emptyDir:
+            sizeLimit: 4Mi
         - name: tun
           hostPath:
             path: /dev/net/tun

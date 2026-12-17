@@ -11,6 +11,58 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class GatewaySecurityTests(unittest.TestCase):
+    """Keep the VPN and gateway non-root without sharing their private keys."""
+
+    def setUp(self):
+        deployment = yaml.safe_load((ROOT / "gluetun/deployment-gluetun.yaml").read_text())
+        self.pod = deployment["spec"]["template"]["spec"]
+
+    def test_all_containers_use_the_pinned_vpn_image(self):
+        """Keep the UID, launcher and network utilities consistent across containers."""
+        images = {
+            c["image"] for c in self.pod["containers"] + self.pod["initContainers"]
+        }
+        self.assertEqual(1, len(images))
+        self.assertRegex(images.pop(), r"/library/gluetun-nonroot:[^@]+@sha256:[a-f0-9]{64}$")
+        self.assertIn({"name": "ndots", "value": "1"}, self.pod["dnsConfig"]["options"])
+
+    def test_network_processes_inherit_only_net_admin(self):
+        """Keep the capability launcher and prevent UID or privilege overrides."""
+        context = self.pod["securityContext"]
+        self.assertEqual(1000, context["fsGroup"])
+        for container in self.pod["containers"] + self.pod["initContainers"]:
+            with self.subTest(container=container["name"]):
+                effective = {**context, **container["securityContext"]}
+                self.assertIs(effective["runAsNonRoot"], True)
+                self.assertEqual(1000, effective["runAsUser"])
+                self.assertEqual(1000, effective["runAsGroup"])
+                self.assertIs(effective["allowPrivilegeEscalation"], False)
+                self.assertIs(effective["readOnlyRootFilesystem"], True)
+                self.assertFalse(effective.get("privileged", False))
+                caps = effective["capabilities"]
+                self.assertEqual(["ALL"], caps["drop"])
+                if container in self.pod["containers"]:
+                    self.assertEqual(["NET_ADMIN"], caps["add"])
+                    self.assertNotIn("command", container)
+                else:
+                    self.assertFalse(caps.get("add"))
+
+    def test_private_key_projections_are_disjoint(self):
+        """Mount only the one WireGuard configuration needed by each process."""
+        volumes = {v["name"]: v["secret"] for v in self.pod["volumes"] if "secret" in v}
+        expected = {"gluetun": ["wg0.conf"], "wireguard-gateway": ["ingress.conf"]}
+        for container in self.pod["containers"] + self.pod["initContainers"]:
+            keys = []
+            for mount in container["volumeMounts"]:
+                if mount["name"] in volumes:
+                    volume = volumes[mount["name"]]
+                    self.assertIs(mount["readOnly"], True)
+                    self.assertEqual(0o440, volume["defaultMode"])
+                    keys.extend(item["key"] for item in volume["items"])
+            self.assertEqual(expected.get(container["name"], []), keys)
+
+
 class GatewayPortTests(unittest.TestCase):
     """Check gateway DNAT rules and chain cleanup with simulated commands."""
 

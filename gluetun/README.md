@@ -21,10 +21,44 @@ removed. Removing a label from an existing client did not immediately revoke its
 traffic; do not treat label removal as immediate connection revocation. A deliberate
 tunnel-failure/recovery test remains unperformed. DNS routes and IPv6 routes point
 to `tun0`; both Gluetun OUTPUT chains default to DROP.
-The Deployment requires a writable root filesystem because startup creates its
-internal user in `/etc/passwd`; only NET_ADMIN is added, without privileged mode.
-The live Deployment has this fix; publish this repository change before another
-Argo sync to avoid restoring the original failing read-only-root setting.
+
+## Non-root image
+
+On 2026-12-17 the signed image pinned in the Deployment passed an isolated
+network capability test and two live Recreate rollouts. Both network processes
+ran as UID/GID 1000 with only NET_ADMIN. The Pod used separate key projections.
+HTTP and HTTPS proxy traffic worked, including IPv6, and the leased port had
+matching TCP and UDP DNAT and FORWARD-chain rules. The desktop peer
+had no handshake during testing, so end-to-end Transmission ingress remains untested
+on this image. The test ended by restoring the Git-managed Deployment.
+
+Keep `ndots: 1` for Gluetun. With the cluster default of 5, lookups tried the
+cluster search suffixes first and requests to public hostnames took about 17
+seconds. Repeating the same requests with 1 took less than 0.3 seconds.
+
+Build [the pinned derivative](../tools/gluetun/Containerfile) before syncing
+the Deployment. From the repository root, use a fresh immutable build tag and
+the existing authenticated signing environment on the approved builder.
+
+```sh
+image="harbor.andreybondarenko.com/library/gluetun-nonroot:${BUILD_TAG:?}"
+podman build --pull=always -t "$image" tools/gluetun
+bash tools/supply-chain/publish-image.sh "$image"
+```
+
+Pin the verified digest in all three image references. The image pre-creates
+UID and GID 1000. Keep the two network containers on the image entrypoint.
+Containerd clears ambient capabilities, so the file capability on
+`vpn-exec` and the Pod capability limit must both permit NET_ADMIN.
+The launcher carries that capability across exec to the firewall and routing
+commands. Check it survives the build, registry and node snapshotter. Verify
+PID 1 has UID 1000, NoNewPrivs 1 and only bit 0x1000 in CapEff and CapAmb.
+A failed capability check must block rollout.
+
+The unprivileged init container bypasses the launcher. It creates a traversable
+status directory and a private writable resolver file for Gluetun. The gateway
+and VPN mount separate read-only Secret projections with group access through
+fsGroup 1000. Neither process needs a writable root filesystem.
 
 The exact downloaded peer is used with the `custom` WireGuard provider.
 NetworkPolicy permits only UDP to `62.93.165.209:51820` outside the Pod, so DNS,
@@ -58,18 +92,17 @@ internet route. Default Flatpak launches have networking disabled; the custom
 launcher shares only the isolated namespace. Reboot recreates the namespace on
 launch; expired Bao sessions initiate the existing login flow.
 
-The gateway manifests were deployed locally for runtime verification; publish
-these changes before another Argo sync. The script checksum annotation causes
+The script checksum annotation causes
 rollout when the forwarding script changes. The script tolerates repeated starts.
 Do not grant SYS_MODULE or privileged mode; use the existing Talos WireGuard
 kernel support. The gateway needs only NET_ADMIN and at least 32Mi memory.
 
 ## Initial rollout
 
-Live changes require authorization. The Argo Application uses manual sync.
+Live changes require authorization. Argo CD automatically syncs and self-heals.
 
 1. Recheck cluster connectivity, Harbor access and admission. Namespace `gluetun`
-   permits the VPN's UID 0, NET_ADMIN and exact `/dev/net/tun` CharDevice mount;
+   must permit NET_ADMIN and the exact `/dev/net/tun` CharDevice mount;
    the container itself is not privileged, has no host network and does not mount
    a service-account token. Restricted/audit warnings remain visible. Do not
    introduce unverified blanket Kyverno exceptions.
@@ -77,9 +110,9 @@ Live changes require authorization. The Argo Application uses manual sync.
    Sync waves create the ServiceAccount, SecretStore and ExternalSecret before
    the Deployment. Verify both SecretStore and ExternalSecret are Ready and
    compare the projected configuration in memory without displaying it.
-3. Verify Deployment readiness and tunnel traffic. Image pull, admission, NET_ADMIN sufficiency and the writable-root
-   startup fix have been verified live. Keep the Pod root filesystem writable
-   unless a separately tested replacement for internal user creation is added.
+3. Verify startup, DNS, HTTP CONNECT and the forwarded port as described below.
+   Confirm that the gateway can read only ingress.conf and the VPN can read
+   only wg0.conf. Do not print the contents.
 
 To recreate OpenBao access for this application with an authorized admin session:
 
@@ -145,11 +178,9 @@ References: [WireGuard files](https://github.com/qdm12/gluetun-wiki/blob/main/se
 
 Proton NAT-PMP is enabled in the existing WireGuard identity. The custom provider
 uses VPN_PORT_FORWARDING=on and VPN_PORT_FORWARDING_PROVIDER=protonvpn. Gluetun
-renews the provider lease automatically. The status path is /tmp/forwarded_port;
-/tmp/gluetun is created without a directory execute bit by this version. Native
-port forwarding also chowns that file to UID/GID 1000, so only the Gluetun
-container adds CHOWN alongside NET_ADMIN, explicitly authorized on 2026-12-08.
-PUID/PGID and the gateway's capabilities are unchanged.
+renews the provider lease automatically. The status path is /tmp/forwarded_port.
+The process and the target file owner both use UID/GID 1000, so updating
+ownership does not require CHOWN.
 
 The gateway reads the live GET /v1/portforward API and forwards exactly that
 TCP/UDP port from tun0 to 10.77.240.2 with the same destination port. Dedicated
@@ -166,5 +197,5 @@ remain authenticated (401 verified). The desktop synchronizer runs in the same
 network namespace and talks to Transmission RPC only on namespace loopback.
 Its permanent units, settings and restore procedure are in dotfiles docs/transmission-vpn.md.
 
-Repository changes must be published before the next Argo sync; this application
-uses manual sync. Direct runtime verification does not publish this repository.
+Publishing to main triggers automated reconciliation. Verify the signed image
+and the non-root capability checks before publishing.
