@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/name: immich-machine-learning
     app.kubernetes.io/instance: immich-machine-learning
     app.kubernetes.io/part-of: immich
-    app.kubernetes.io/version: v2.6.3
+    app.kubernetes.io/version: v4.0.0
     app.kubernetes.io/managed-by: argoCD
 spec:
   replicas: 1
@@ -58,7 +58,7 @@ spec:
               mountPath: /cache
       containers:
         - name: immich-machine-learning
-          image: harbor.andreybondarenko.com/github/immich-app/immich-machine-learning:v3.4.3-cuda
+          image: harbor.andreybondarenko.com/github/immich-app/immich-machine-learning:v4.0.0-cuda
           imagePullPolicy: IfNotPresent
           env:
             - name: MACHINE_LEARNING_MODEL_REVISION

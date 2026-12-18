@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/name: immich-server
     app.kubernetes.io/instance: immich-server
     app.kubernetes.io/part-of: immich
-    app.kubernetes.io/version: v2.6.3
+    app.kubernetes.io/version: v4.0.0
     app.kubernetes.io/managed-by: argoCD
 spec:
   replicas: 1
@@ -132,7 +132,7 @@ spec:
               readOnly: true
       containers:
         - name: immich-server
-          image: harbor.andreybondarenko.com/github/immich-app/immich-server:v3.4.3
+          image: harbor.andreybondarenko.com/github/immich-app/immich-server:v4.0.0
           imagePullPolicy: IfNotPresent
           env:
             - name: IMMICH_TELEMETRY_INCLUDE
@@ -189,6 +189,8 @@ spec:
               mountPath: /data
             - name: stash-data
               mountPath: /external-libraries/stash-data
+            - name: server-cache
+              mountPath: /cache
             - name: tmp
               mountPath: /tmp
           securityContext:
@@ -214,6 +216,8 @@ spec:
           hostPath:
             path: /var/mnt/storage/k8s/stash-data
             type: Directory
+        - name: server-cache
+          emptyDir: {}
         - name: tmp
           emptyDir: {}
         - name: startup-gate
