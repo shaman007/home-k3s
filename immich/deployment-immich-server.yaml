@@ -153,8 +153,8 @@ spec:
                   key: DB_PASSWORD
             - name: REDIS_HOSTNAME
               value: immich-valkey
-            - name: IMMICH_MACHINE_LEARNING_URL
-              value: http://immich-machine-learning:3003
+            - name: IMMICH_CONFIG_MACHINE_LEARNING_URLS
+              value: '["http://immich-machine-learning:3003"]'
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: compute,video,utility
             - name: TZ

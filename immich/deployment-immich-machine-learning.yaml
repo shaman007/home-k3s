@@ -56,6 +56,39 @@ spec:
           volumeMounts:
             - name: cache
               mountPath: /cache
+        # Prepare the provider's SONAME links before mounting it read-only.
+        - name: prepare-tensorrt
+          image: harbor.andreybondarenko.com/github/immich-app/immich-machine-learning:v4.0.0-cuda
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              cd /provider
+              cp -R /opt/venv/lib/python3.13/site-packages/onnxruntime_ep_nv_tensorrt_rtx/. .
+              for lib in libtensorrt_rtx libtensorrt_onnxparser_rtx; do
+                set -- "$lib".so.[0-9]*.*
+                test "$#" -eq 1 && test -s "$1" || exit 1
+                version=${1##*.so.}
+                ln -sfn "$1" "$lib.so.${version%%.*}"
+                ln -sfn "$1" "$lib.so"
+              done
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: tensorrt
+              mountPath: /provider
       containers:
         - name: immich-machine-learning
           image: harbor.andreybondarenko.com/github/immich-app/immich-machine-learning:v4.0.0-cuda
@@ -76,8 +109,6 @@ spec:
                   key: DB_PASSWORD
             - name: REDIS_HOSTNAME
               value: immich-valkey
-            - name: IMMICH_MACHINE_LEARNING_URL
-              value: http://immich-machine-learning:3003
             - name: TRANSFORMERS_CACHE
               value: /cache
             - name: HF_XET_CACHE
@@ -115,6 +146,9 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           volumeMounts:
+            - name: tensorrt
+              mountPath: /opt/venv/lib/python3.13/site-packages/onnxruntime_ep_nv_tensorrt_rtx
+              readOnly: true
             - name: cache
               mountPath: /cache
             - name: tmp
@@ -136,6 +170,8 @@ spec:
               memory: 10Gi
               nvidia.com/gpu: 1
       volumes:
+        - name: tensorrt
+          emptyDir: {}
         - name: cache
           persistentVolumeClaim:
             claimName: immich-ml-cache-lh
