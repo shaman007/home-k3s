@@ -1,3 +1,3 @@
-FROM reg.kyverno.io/kyverno/reports-controller@sha256:75f6b3dd080b04ed67315f1b57f6c1b35ffb521dda76c90e7c1a5e4266e94763
+FROM reg.kyverno.io/kyverno/reports-controller@sha256:46eb4a75a407da9bd3215e16e1767e9dc52e67a2e7d48ed9d8f0c63eb9947e1f
 COPY --chown=65532:65532 --chmod=0555 reports-controller /ko-app/reports-controller
 LABEL org.opencontainers.image.version="v1.19.2-provider-cache.3" org.opencontainers.image.source="https://github.com/kyverno/kyverno" org.opencontainers.image.description="Kyverno v1.19.2 reports-controller with bounded ValidatingPolicy provider cache"
