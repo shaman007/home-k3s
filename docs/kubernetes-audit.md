@@ -113,7 +113,8 @@ Do not edit the generated block or automatically learn exceptions from traffic.
   source update. No resource permission is granted by an audit exception.
 - Argo own-namespace informers, Kyverno reports, FRR, Traefik registry and Cilium
   operator use their exact deployed ServiceAccounts and observed scopes. Argo
-  direct reads of the three Cilium/Hubble TLS Secrets are individually named.
+  application-controller GETs cover the three named Cilium/Hubble TLS Secrets
+  and two Secrets in `openbao` (`openbao-server-tls` and `openbao-backend-trust`).
 - Denied/failed reads, impersonation, unknown identities and other direct target
   names remain visible. Ordinary human/admin reads are not excluded.
 
@@ -241,9 +242,9 @@ update confirmed by the operator; no permanent network-alert suppression was add
 
 ### Reviewed privileged controller Pods
 
-`tools/monitoring/audit_privileged_workloads.json` contains seven manually reviewed
-profiles: Longhorn manager; GPU feature discovery, device plugin, DCGM exporter,
-operator validator; CUDA validator; and the scheduled Podman image builder.
+`tools/monitoring/audit_privileged_workloads.json` contains manually reviewed
+profiles for Longhorn manager, GPU feature discovery, device plugin, DCGM exporter,
+operator validator, CUDA validator, the scheduled Podman image builder and Cilium.
 The generated observation-only
 `homelab-audit-reviewed-privileged` policy emits a profile ID only when the exact
 namespace, controller owner UID, app label, ServiceAccount, container/init set,
@@ -252,6 +253,11 @@ also require the reviewed controller revision hash, binding suppression to the
 approved Pod template. Ephemeral containers and extra containers are excluded.
 New image versions, owner UIDs or template hashes require explicit catalog review.
 The catalog never records environment values or command arguments.
+
+The `cilium` profile covers only DaemonSet controller creation in `kube-system`
+with the `cilium` ServiceAccount and `k8s-app=cilium`. Review the pinned digest,
+Pod AppArmor and seccomp profiles, privileged `mount-bpf-fs` init container and
+host mounts before updating the revision after a Cilium upgrade.
 
 Creation is matched only for the reviewed DaemonSet controller, Job controller
 or CUDA validator identity, according to the profile.

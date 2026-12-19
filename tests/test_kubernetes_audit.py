@@ -397,6 +397,20 @@ class AlloyPipelineTests(unittest.TestCase):
                                     changed["user"]["username"] = "human"
                                 events.append(changed)
                                 boundary_ids.add(identity)
+                        for case, namespace, name, verb in [
+                            ("trust", "openbao", "openbao-backend-trust", "get"),
+                            ("other", "openbao", "other", "get"),
+                            ("scope", "other", "openbao-server-tls", "get"),
+                            ("list", "openbao", "", "list"),
+                        ]:
+                            identity = "argo-openbao-" + case
+                            read = event(identity, namespace=namespace, name=name, verb=verb)
+                            read["user"]["username"] = (
+                                "system:serviceaccount:argocd:argocd-application-controller"
+                            )
+                            events.append(read)
+                            if case != "trust":
+                                boundary_ids.add(identity)
                         talos = next(
                             e
                             for e in events

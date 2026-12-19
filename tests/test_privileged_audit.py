@@ -78,7 +78,7 @@ class PrivilegedAuditGenerationTests(unittest.TestCase):
         self.assertEqual("Ignore", policy["spec"]["failurePolicy"])
         self.assertEqual([{"expression": "true"}], policy["spec"]["validations"])
         self.assertEqual(["Audit"], binding["spec"]["validationActions"])
-        self.assertEqual(7, len(ENTRIES))
+        self.assertEqual(8, len(ENTRIES))
         for entry in ENTRIES:
             self.assertNotIn("*", entry["createActor"])
             if entry.get("jobNamePattern"):
@@ -251,6 +251,28 @@ class PrivilegedAuditCELTests(unittest.TestCase):
                 self.evaluate(resources, entry["createActor"], expected)
                 p = pod(entry, "admin")
                 self.evaluate([p], "admin", {p["metadata"]["name"]: "fail"})
+
+    def test_cilium_init_and_pod_security(self):
+        """Keep changed BPF privileges, images and AppArmor profiles visible."""
+        entry = next(e for e in ENTRIES if e["id"] == "cilium")
+        good = pod(entry, "generated")
+        good["metadata"]["generateName"] = "cilium-"
+        resources = [good]
+        expected = {"cilium-generated": "pass"}
+        for case in ["apparmor", "init-image", "init-security"]:
+            changed = pod(entry, case)
+            changed["metadata"]["generateName"] = "cilium-"
+            spec = changed["spec"]
+            bpf = next(c for c in spec["initContainers"] if c["name"] == "mount-bpf-fs")
+            if case == "apparmor":
+                spec["securityContext"]["appArmorProfile"]["type"] = "RuntimeDefault"
+            elif case == "init-image":
+                bpf["image"] = "other:1"
+            else:
+                bpf["securityContext"]["runAsUser"] = 0
+            resources.append(changed)
+            expected[changed["metadata"]["name"]] = "fail"
+        self.evaluate(resources, entry["createActor"], expected, unnamed=True)
 
     def test_builder_job_identity_and_future_runs(self):
         """Verify builder job identity and future runs."""

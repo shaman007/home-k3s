@@ -196,7 +196,11 @@ def profile_expression(entry):
     )
     for field in ["hostNetwork", "hostPID", "hostIPC", "shareProcessNamespace"]:
         terms.append(f"object.spec.?{field}.orValue(false) == {literal(spec.get(field, False))}")
-    terms += guards("object.spec.?securityContext", spec.get("securityContext", {}), POD_SC_FIELDS)
+    pod_security = spec.get("securityContext", {})
+    fields = POD_SC_FIELDS
+    if "appArmorProfile" in pod_security:
+        fields = fields + ["appArmorProfile.type", "appArmorProfile.localhostProfile"]
+    terms += guards("object.spec.?securityContext", pod_security, fields)
     terms += container_terms(spec)
     hostpaths = spec.get("volumes", [])
     terms.append(

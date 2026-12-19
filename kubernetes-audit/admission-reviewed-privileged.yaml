@@ -936,6 +936,236 @@ spec:
       == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
 
       (object.spec.?volumes.orValue([]).filter(v, has(v.hostPath)).size() == 0)'
+  - name: profile7
+    expression: '(object.metadata.namespace == "kube-system") &&
+
+      ("k8s-app" in object.metadata.?labels.orValue({}) && object.metadata.labels["k8s-app"] == "cilium") &&
+
+      (object.metadata.?name.orValue("").startsWith("cilium-") || (object.metadata.?name.orValue("") == "" && object.metadata.?generateName.orValue("")
+      == "cilium-")) &&
+
+      (object.metadata.?ownerReferences.orValue([]).exists(o, o.apiVersion == "apps/v1" && o.kind == "DaemonSet"
+      && o.name == "cilium" && o.uid == "7dc200d8-1c06-46a5-b6e4-6635c82d0e26" && o.?controller.orValue(false)))
+      &&
+
+      (object.spec.?serviceAccountName.orValue("default") == "cilium") &&
+
+      (object.spec.?ephemeralContainers.orValue([]).size() == 0) &&
+
+      ("controller-revision-hash" in object.metadata.?labels.orValue({}) && object.metadata.labels["controller-revision-hash"]
+      == "ccd5c9d9d") &&
+
+      (object.spec.?automountServiceAccountToken.orValue(true) == true) &&
+
+      (object.spec.?hostNetwork.orValue(false) == true) &&
+
+      (object.spec.?hostPID.orValue(false) == false) &&
+
+      (object.spec.?hostIPC.orValue(false) == false) &&
+
+      (object.spec.?shareProcessNamespace.orValue(false) == false) &&
+
+      (object.spec.?securityContext.?runAsNonRoot.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?runAsUser.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?runAsGroup.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?fsGroup.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?fsGroupChangePolicy.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?supplementalGroups.orValue([]) == []) &&
+
+      (object.spec.?securityContext.?supplementalGroupsPolicy.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seccompProfile.?type.orValue(null) == "Unconfined") &&
+
+      (object.spec.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?user.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?role.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?type.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?seLinuxOptions.?level.orValue(null) == null) &&
+
+      (object.spec.?securityContext.?sysctls.orValue([]) == []) &&
+
+      (object.spec.?securityContext.?appArmorProfile.?type.orValue(null) == "Unconfined") &&
+
+      (object.spec.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null) &&
+
+      (object.spec.?containers.orValue([]).size() == 1) &&
+
+      (object.spec.?containers.orValue([]).exists(c, c.name == "cilium-agent" && c.image == "quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
+      == null && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == ["CHOWN", "KILL", "NET_ADMIN", "NET_RAW", "IPC_LOCK", "SYS_ADMIN", "SYS_RESOURCE", "DAC_OVERRIDE", "FOWNER",
+      "SETGID", "SETUID"] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == null && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == "spc_t" && c.?securityContext.?seLinuxOptions.?level.orValue(null) == "s0" && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 13 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "envoy-sockets" && m.mountPath == "/var/run/cilium/envoy/sockets" && m.?readOnly.orValue(false)
+      == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None")
+      == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "host-proc-sys-net" && m.mountPath == "/host/proc/sys/net"
+      && m.?readOnly.orValue(false) == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == ""
+      && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "host-proc-sys-kernel"
+      && m.mountPath == "/host/proc/sys/kernel" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "bpf-maps" && m.mountPath == "/sys/fs/bpf" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "HostToContainer") &&
+      c.?volumeMounts.orValue([]).exists(m, m.name == "cilium-cgroup" && m.mountPath == "/sys/fs/cgroup" && m.?readOnly.orValue(false)
+      == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None")
+      == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "cilium-run" && m.mountPath == "/var/run/cilium"
+      && m.?readOnly.orValue(false) == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == ""
+      && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "cilium-netns"
+      && m.mountPath == "/var/run/cilium/netns" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "HostToContainer") &&
+      c.?volumeMounts.orValue([]).exists(m, m.name == "etc-cni-netd" && m.mountPath == "/host/etc/cni/net.d" &&
+      m.?readOnly.orValue(false) == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" &&
+      m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "clustermesh-secrets"
+      && m.mountPath == "/var/lib/cilium/clustermesh" && m.?readOnly.orValue(false) == true && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "lib-modules" && m.mountPath == "/lib/modules" && m.?readOnly.orValue(false) == true && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "xtables-lock" && m.mountPath == "/run/xtables.lock" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "hubble-tls" && m.mountPath == "/var/lib/cilium/tls/hubble" && m.?readOnly.orValue(false) == true
+      && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None")
+      == "None") && c.?volumeMounts.orValue([]).exists(m, m.name == "tmp" && m.mountPath == "/tmp" && m.?readOnly.orValue(false)
+      == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None")
+      == "None"))) &&
+
+      (object.spec.?initContainers.orValue([]).size() == 5) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "config" && c.image == "quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
+      == null && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == ["NET_ADMIN"] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == null && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?level.orValue(null) == null && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 1 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "tmp" && m.mountPath == "/tmp" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "apply-sysctl-overwrites" && c.image == "quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
+      == null && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == ["SYS_ADMIN", "SYS_CHROOT", "SYS_PTRACE"] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"]
+      && c.?securityContext.?seccompProfile.?type.orValue(null) == null && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?user.orValue(null) == null && c.?securityContext.?seLinuxOptions.?role.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?type.orValue(null) == "spc_t" && c.?securityContext.?seLinuxOptions.?level.orValue(null)
+      == "s0" && c.?securityContext.?appArmorProfile.?type.orValue(null) == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null)
+      == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false) == false && c.?volumeMounts.orValue([]).filter(m,
+      !(m.name.startsWith("kube-api-access-") && m.mountPath == "/var/run/secrets/kubernetes.io/serviceaccount"
+      && m.?readOnly.orValue(false))).size() == 2 && c.?volumeMounts.orValue([]).exists(m, m.name == "hostproc"
+      && m.mountPath == "/hostproc" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("")
+      == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m, m.name ==
+      "cni-path" && m.mountPath == "/hostbin" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("") ==
+      "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "mount-bpf-fs" && c.image == "quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7"
+      && c.?securityContext.?privileged.orValue(false) == true && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
+      == null && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == [] && c.?securityContext.?capabilities.?drop.orValue([]) == [] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == null && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?level.orValue(null) == null && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 1 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "bpf-maps" && m.mountPath == "/sys/fs/bpf" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "Bidirectional"))) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "clean-cilium-state" && c.image == "quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
+      == null && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == ["NET_ADMIN", "SYS_ADMIN", "SYS_RESOURCE"] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"]
+      && c.?securityContext.?seccompProfile.?type.orValue(null) == null && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?user.orValue(null) == null && c.?securityContext.?seLinuxOptions.?role.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?type.orValue(null) == "spc_t" && c.?securityContext.?seLinuxOptions.?level.orValue(null)
+      == "s0" && c.?securityContext.?appArmorProfile.?type.orValue(null) == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null)
+      == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false) == false && c.?volumeMounts.orValue([]).filter(m,
+      !(m.name.startsWith("kube-api-access-") && m.mountPath == "/var/run/secrets/kubernetes.io/serviceaccount"
+      && m.?readOnly.orValue(false))).size() == 3 && c.?volumeMounts.orValue([]).exists(m, m.name == "bpf-maps"
+      && m.mountPath == "/sys/fs/bpf" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("") == "" &&
+      m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None") && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "cilium-cgroup" && m.mountPath == "/sys/fs/cgroup" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "HostToContainer") &&
+      c.?volumeMounts.orValue([]).exists(m, m.name == "cilium-run" && m.mountPath == "/var/run/cilium" && m.?readOnly.orValue(false)
+      == false && m.?subPath.orValue("") == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None")
+      == "None"))) &&
+
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "install-cni-binaries" && c.image == "quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7"
+      && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
+      == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
+      == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
+      == null && c.?securityContext.?procMount.orValue("Default") == "Default" && c.?securityContext.?capabilities.?add.orValue([])
+      == [] && c.?securityContext.?capabilities.?drop.orValue([]) == ["ALL"] && c.?securityContext.?seccompProfile.?type.orValue(null)
+      == null && c.?securityContext.?seccompProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?seLinuxOptions.?user.orValue(null)
+      == null && c.?securityContext.?seLinuxOptions.?role.orValue(null) == null && c.?securityContext.?seLinuxOptions.?type.orValue(null)
+      == "spc_t" && c.?securityContext.?seLinuxOptions.?level.orValue(null) == "s0" && c.?securityContext.?appArmorProfile.?type.orValue(null)
+      == null && c.?securityContext.?appArmorProfile.?localhostProfile.orValue(null) == null && c.?securityContext.?windowsOptions.?hostProcess.orValue(false)
+      == false && c.?volumeMounts.orValue([]).filter(m, !(m.name.startsWith("kube-api-access-") && m.mountPath ==
+      "/var/run/secrets/kubernetes.io/serviceaccount" && m.?readOnly.orValue(false))).size() == 1 && c.?volumeMounts.orValue([]).exists(m,
+      m.name == "cni-path" && m.mountPath == "/host/opt/cni/bin" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
+      == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
+
+      (object.spec.?volumes.orValue([]).filter(v, has(v.hostPath)).size() == 12) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "cilium-run" && has(v.hostPath) && v.hostPath.path ==
+      "/var/run/cilium" && v.hostPath.?type.orValue("") == "DirectoryOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "cilium-netns" && has(v.hostPath) && v.hostPath.path
+      == "/var/run/netns" && v.hostPath.?type.orValue("") == "DirectoryOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "bpf-maps" && has(v.hostPath) && v.hostPath.path ==
+      "/sys/fs/bpf" && v.hostPath.?type.orValue("") == "DirectoryOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "hostproc" && has(v.hostPath) && v.hostPath.path ==
+      "/proc" && v.hostPath.?type.orValue("") == "Directory")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "cilium-cgroup" && has(v.hostPath) && v.hostPath.path
+      == "/sys/fs/cgroup" && v.hostPath.?type.orValue("") == "DirectoryOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "cni-path" && has(v.hostPath) && v.hostPath.path ==
+      "/opt/cni/bin" && v.hostPath.?type.orValue("") == "DirectoryOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "etc-cni-netd" && has(v.hostPath) && v.hostPath.path
+      == "/etc/cni/net.d" && v.hostPath.?type.orValue("") == "DirectoryOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "lib-modules" && has(v.hostPath) && v.hostPath.path
+      == "/lib/modules" && v.hostPath.?type.orValue("") == "")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "xtables-lock" && has(v.hostPath) && v.hostPath.path
+      == "/run/xtables.lock" && v.hostPath.?type.orValue("") == "FileOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "envoy-sockets" && has(v.hostPath) && v.hostPath.path
+      == "/var/run/cilium/envoy/sockets" && v.hostPath.?type.orValue("") == "DirectoryOrCreate")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "host-proc-sys-net" && has(v.hostPath) && v.hostPath.path
+      == "/proc/sys/net" && v.hostPath.?type.orValue("") == "Directory")) &&
+
+      (object.spec.?volumes.orValue([]).exists(v, v.name == "host-proc-sys-kernel" && has(v.hostPath) && v.hostPath.path
+      == "/proc/sys/kernel" && v.hostPath.?type.orValue("") == "Directory"))'
   - name: reviewed
     expression: '(variables.profile0 && ((request.operation == "CREATE" && request.userInfo.username == "system:serviceaccount:kube-system:daemon-set-controller")
       || (request.operation == "UPDATE" && request.userInfo.username == "system:serviceaccount:longhorn-system:longhorn-service-account"
@@ -950,7 +1180,8 @@ spec:
       ? "nvidia-operator-validator" : (variables.profile6 && ((request.operation == "CREATE" && request.userInfo.username
       == "system:serviceaccount:kube-system:job-controller") || (request.operation == "UPDATE" && request.userInfo.username
       == "system:serviceaccount:kube-system:job-controller" && oldObject != null && object.spec == oldObject.spec)))
-      ? "podman-builder" : ""'
+      ? "podman-builder" : (variables.profile7 && ((request.operation == "CREATE" && request.userInfo.username ==
+      "system:serviceaccount:kube-system:daemon-set-controller"))) ? "cilium" : ""'
   validations:
   - expression: 'true'
   auditAnnotations:
