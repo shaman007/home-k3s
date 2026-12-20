@@ -432,6 +432,7 @@ data:
             except urllib.error.HTTPError as exc:
                 if exc.code != 409:
                     raise
+                exc.close()
                 existing = kube_json(f"/api/v1/namespaces/{namespace}/configmaps/{name}")
                 if existing.get("data") != data or not any(owner.get("uid") == parent["uid"] for owner in existing["metadata"].get("ownerReferences", [])):
                     raise ValueError("History snapshot name collision")
@@ -511,6 +512,7 @@ data:
         except urllib.error.HTTPError as exc:
             if exc.code != 404:
                 raise
+            exc.close()
             existing = kube_json(f"/api/v1/namespaces/{namespace}/configmaps", method="POST", payload={
                 "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": name, "namespace": namespace}, "data": {}})
         if expected_resource_version is not None and existing["metadata"]["resourceVersion"] != expected_resource_version:

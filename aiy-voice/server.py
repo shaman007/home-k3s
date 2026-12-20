@@ -183,6 +183,13 @@ class Ledger:
         ]
 
 
+HTTP = web.AppKey("http", ClientSession)
+LEDGER = web.AppKey("ledger", Ledger)
+MEMORY = web.AppKey("memory", ConversationMemory)
+BUSY = web.AppKey("busy", asyncio.Lock)
+REMINDER_BUSY = web.AppKey("reminder_busy", asyncio.Lock)
+
+
 @dataclass
 class TurnState:
     """Track capture and response progress for one connected appliance."""
@@ -209,17 +216,17 @@ class VoiceBridge:
         self.state = TurnState()
         self.initial_config = None
         self.codec = None
-        self.memory = app.get("memory")
+        self.memory = app.get(MEMORY)
         self.memory_context = ""
         self.memory_session = uuid.uuid4().hex
         self.summary_pending = False
         self.summary_dirty = False
-        self.tools = DeviceTools(device, app["ledger"].db, speech=self.reminder_audio)
+        self.tools = DeviceTools(device, app[LEDGER].db, speech=self.reminder_audio)
 
     async def reminder_audio(self, text):
         """Render cached reminder speech and account for its provider usage."""
         return await synthesize_reminder(
-            self.app["http"], os.environ["OPENAI_API_KEY"], text, self.app["ledger"]
+            self.app[HTTP], os.environ["OPENAI_API_KEY"], text, self.app[LEDGER]
         )
 
     async def _call_tool(self, call):
@@ -228,7 +235,7 @@ class VoiceBridge:
             try:
                 query = json.loads(call["arguments"]).get("query")
                 return await search_web(
-                    self.app["http"], os.environ["OPENAI_API_KEY"], query, self.app["ledger"]
+                    self.app[HTTP], os.environ["OPENAI_API_KEY"], query, self.app[LEDGER]
                 )
             except (TimeoutError, ValueError, OSError, ClientError):
                 return {"error": "Search failed; do not invent current facts"}
@@ -265,7 +272,7 @@ class VoiceBridge:
 
     async def _response_done(self, upstream, response):
         summary = (response.get("metadata") or {}).get("purpose") == "memory_context"
-        self.app["ledger"].record(response, None if summary else self.state.latency)
+        self.app[LEDGER].record(response, None if summary else self.state.latency)
         if summary:
             self.summary_pending = False
             if response.get("status") == "completed" and self.memory is not None:
@@ -474,16 +481,16 @@ async def _wait_for_session(upstream):
 async def bridge(request):
     """Accept only a bounded device protocol, never arbitrary provider commands."""
     app = request.app
-    if app["busy"].locked():
+    if app[BUSY].locked():
         raise web.HTTPConflict()
-    async with app["busy"]:
+    async with app[BUSY]:
         device = web.WebSocketResponse(max_msg_size=65536, heartbeat=30)
         await device.prepare(request)
         session = VoiceBridge(app, device)
         try:
             if request.query.get("audio") == "opus":
                 session.codec = OpusEncoder()
-            async with app["http"].ws_connect(
+            async with app[HTTP].ws_connect(
                 "wss://api.openai.com/v1/realtime?model=" + MODEL,
                 headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
                 heartbeat=20,
@@ -503,7 +510,7 @@ async def bridge(request):
 
 async def reminder_speech(request):
     """Render one fresh bounded reminder using the existing device authentication."""
-    async with request.app["reminder_busy"]:
+    async with request.app[REMINDER_BUSY]:
         try:
             data = await request.json()
             if not isinstance(data, dict):
@@ -512,8 +519,8 @@ async def reminder_speech(request):
             if not isinstance(previous, str) or len(previous) > 240:
                 raise ValueError("Invalid previous wording")
             result = await synthesize_reminder(
-                request.app["http"], os.environ["OPENAI_API_KEY"],
-                data.get("text"), request.app["ledger"], variation={"previous": previous},
+                request.app[HTTP], os.environ["OPENAI_API_KEY"],
+                data.get("text"), request.app[LEDGER], variation={"previous": previous},
             )
             return web.json_response(result)
         except (ValueError, TypeError, TimeoutError, ClientError, OSError):
@@ -532,23 +539,23 @@ async def authenticate(request, handler):
 
 async def resources(app):
     """Manage the lifecycle of the HTTP client session and database connection."""
-    app["http"] = ClientSession(timeout=ClientTimeout(total=None, sock_connect=15), trust_env=True)
-    memory_worker = asyncio.create_task(app["memory"].worker())
+    app[HTTP] = ClientSession(timeout=ClientTimeout(total=None, sock_connect=15), trust_env=True)
+    memory_worker = asyncio.create_task(app[MEMORY].worker())
     yield
     memory_worker.cancel()
     await asyncio.gather(memory_worker, return_exceptions=True)
-    await app["http"].close()
-    app["ledger"].db.close()
+    await app[HTTP].close()
+    app[LEDGER].db.close()
 
 
 def create_app(path=None):
     """Create health, streaming and authenticated usage endpoints."""
     session_config()  # Fail startup before serving if the required prompt secret is invalid.
     app = web.Application(middlewares=[authenticate], client_max_size=16384)
-    app["busy"] = asyncio.Lock()
-    app["reminder_busy"] = asyncio.Lock()
-    app["ledger"] = Ledger(path or os.environ.get("AIY_USAGE_DB", "/state/usage.sqlite3"))
-    app["memory"] = ConversationMemory(app["ledger"].db)
+    app[BUSY] = asyncio.Lock()
+    app[REMINDER_BUSY] = asyncio.Lock()
+    app[LEDGER] = Ledger(path or os.environ.get("AIY_USAGE_DB", "/state/usage.sqlite3"))
+    app[MEMORY] = ConversationMemory(app[LEDGER].db)
     app.cleanup_ctx.append(resources)
 
     async def health(_request):
@@ -561,7 +568,7 @@ def create_app(path=None):
 
     async def usage(_request):
         """Return a JSON response containing recorded usage statistics."""
-        return web.json_response({"responses": app["ledger"].rows()})
+        return web.json_response({"responses": app[LEDGER].rows()})
 
     app.router.add_get("/healthz", health)
     app.router.add_get("/readyz", health)

@@ -166,7 +166,7 @@ class DeviceBridgeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await ws.receive()).type, WSMsgType.BINARY)
                 self.assertEqual((await ws.receive_json())["type"], "done")
             self.assertEqual(
-                app["ledger"].db.execute("SELECT count(*) FROM device_commands").fetchone()[0],
+                app[server.LEDGER].db.execute("SELECT count(*) FROM device_commands").fetchone()[0],
                 1,
             )
 

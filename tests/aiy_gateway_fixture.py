@@ -44,10 +44,11 @@ async def gateway(backend, provider, *, memory=False):
                     return bridge
             else:
                 isolate = backend.VoiceBridge
-            with patch.object(backend, "VoiceBridge", isolate):
+            with (
+                patch.object(backend, "VoiceBridge", isolate),
+                patch.object(backend, "ClientSession", return_value=redirect),
+            ):
                 async with TestClient(TestServer(app)) as device:
-                    await app["http"].close()
-                    app["http"] = redirect
                     yield app, device
 
 

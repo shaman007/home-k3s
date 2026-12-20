@@ -23,7 +23,7 @@ spec:
             readOnlyRootFilesystem: true
           resources:
             requests: {cpu: 25m, memory: 64Mi}
-            limits: {cpu: "2", memory: 1Gi}
+            limits: {memory: 1Gi}
           readinessProbe:
             exec:
               command: [/bin/busybox, test, -f, /target/pool/.hdd-78ac8ecb-0874-4476-a89e-ea3482b90281]

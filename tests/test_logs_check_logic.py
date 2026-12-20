@@ -563,8 +563,10 @@ class LogCollectionHistoryTests(LogsCheckLogicTest):
         self.assertIn("History could not be read", text)
         self.assertNotIn("recurring sampled patterns.", text)
         del objects[shard]
-        with self.assertRaises(Exception):
+        with self.assertRaises(urllib.error.HTTPError) as missing:
             self.report["load_pattern_counts"](previous)
+        with missing.exception as error:
+            self.assertEqual(error.code, 404)
 
     def test_incomplete_collection_cannot_be_a_recurrence_baseline(self):
         """Reject partial collection as the baseline for recurrence comparison."""

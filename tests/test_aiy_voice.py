@@ -150,7 +150,7 @@ class BridgeProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.ledger = server.Ledger(":memory:")
         self.addCleanup(self.ledger.db.close)
         self.device = AsyncMock()
-        self.bridge = server.VoiceBridge({"ledger": self.ledger}, self.device)
+        self.bridge = server.VoiceBridge({server.LEDGER: self.ledger}, self.device)
 
     async def test_capture_minimum_and_turn_reset(self):
         """A short turn is discarded; exactly 0.2 seconds commits and resets tool rounds."""

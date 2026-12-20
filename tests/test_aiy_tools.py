@@ -128,11 +128,11 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                     await ws.send_bytes(b"\x00\x00" * 6000)
                     await ws.send_json({"type": "stop"})
                     await asyncio.wait_for(result_sent.wait(), 2)
-                    self.assertTrue(app["busy"].locked())
+                    self.assertTrue(app[server.BUSY].locked())
                     allow_result.set()
                     self.assertEqual((await ws.receive()).type, WSMsgType.BINARY)
                     self.assertEqual((await ws.receive_json())["type"], "done")
-                self.assertEqual(len(app["ledger"].rows()), 2)
+                self.assertEqual(len(app[server.LEDGER].rows()), 2)
 
 
 class HostedWeatherTests(unittest.IsolatedAsyncioTestCase):

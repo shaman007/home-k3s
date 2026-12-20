@@ -117,7 +117,7 @@ class MultiActionBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(prompt_environment())
         self.ledger = server.Ledger(":memory:")
         self.addCleanup(self.ledger.db.close)
-        self.bridge = server.VoiceBridge({"ledger": self.ledger}, AsyncMock())
+        self.bridge = server.VoiceBridge({server.LEDGER: self.ledger}, AsyncMock())
 
     async def test_lookup_and_two_shopping_completions_fit_one_voice_turn(self):
         """A shopping lookup must not consume the budget needed to finish two items."""

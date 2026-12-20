@@ -113,7 +113,9 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(prompt_environment())
         ledger = server.Ledger(":memory:")
         self.addCleanup(ledger.db.close)
-        bridge = server.VoiceBridge({"ledger": ledger, "memory": self.memory}, AsyncMock())
+        bridge = server.VoiceBridge(
+            {server.LEDGER: ledger, server.MEMORY: self.memory}, AsyncMock()
+        )
         upstream = AsyncMock()
         await bridge._response_done(upstream, {  # pylint: disable=protected-access
             "id": "spoken", "status": "completed", "output": [], "usage": {},
@@ -167,15 +169,15 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
                 await ws.send_json({"type": "stop"})
                 self.assertEqual((await ws.receive_json())["type"], "done")
                 for _ in range(50):
-                    if app["ledger"].db.execute(
+                    if app[server.LEDGER].db.execute(
                             "SELECT 1 FROM memory_cache WHERE room='continuity'").fetchone():
                         break
                     await asyncio.sleep(0.01)
                 else:
                     self.fail("Silent summary did not reach the durable queue")
-                await app["memory"].flush()
+                await app[server.MEMORY].flush()
             for _ in range(50):
-                if not app["busy"].locked():
+                if not app[server.BUSY].locked():
                     break
                 await asyncio.sleep(0.01)
             async with device.ws_connect("/v1/voice", headers=headers) as ws:
