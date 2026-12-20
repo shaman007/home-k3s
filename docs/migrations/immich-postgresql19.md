@@ -1,5 +1,20 @@
 # Immich PostgreSQL 19
 
+## PostgreSQL 18 retirement
+
+The cutover is complete. Production uses `data-immich-postgres19-lh`.
+The original PostgreSQL 18 volume was retired. Argo CD recreated an empty
+`data-immich-postgres18-lh` claim under a different UID. The retention and
+rollback steps below describe the original migration only.
+
+After Argo CD syncs the revision removing the old manifest, verify that the
+claim is still unused and bound to the empty, detached Longhorn volume
+`pvc-b896f068-82e9-48ac-8e0f-0311c5cfb146` before deleting the claim manually.
+Automatic pruning is disabled for this PVC. Preserve the original PostgreSQL 18
+backups and verify PostgreSQL 19 and backup coverage after cleanup.
+
+## Original migration
+
 Scope: migrate Immich v4 from PostgreSQL 18.7 / VectorChord 1.1.1 to the
 published vendor image `19-vectorchord1.5.0-pgvector0.8.7`. Keep all other
 applications and their database compatibility caps unchanged.
