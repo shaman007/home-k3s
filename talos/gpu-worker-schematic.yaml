@@ -5,3 +5,4 @@ customization:
       - siderolabs/util-linux-tools
       - siderolabs/nvidia-open-gpu-kernel-modules-lts
       - siderolabs/nvidia-container-toolkit-lts
+      - siderolabs/btrfs
