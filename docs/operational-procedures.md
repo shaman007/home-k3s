@@ -149,9 +149,10 @@ For authorized Talos maintenance, follow the
    restoration state required by the skill, outside Git; the baseline alone is
    insufficient.
 2. **Before each reboot:** mute Alertmanager notifications with a recorded,
-   time-limited upgrade silence; pause relevant reconcilers; stop GPU consumers,
-   Nextcloud and Photon, preserving their original controls. Keep other services
-   running and use normal drain/PDB enforcement. Verify healthy usable volume
+   time-limited upgrade silence; pause relevant reconcilers; scale applications to zero before
+   the first drain, preserving their original controls. Keep Atlas, Harbor,
+   OpenBao, cluster infrastructure and monitoring running. Use normal drain/PDB
+   enforcement. Verify healthy usable volume
    copies outside the target node, Harbor functionality on remaining nodes and
    Atlas continuity. Upgrade the Atlas host last and verify its single graceful
    migration before reboot. Full shutdown/detachment is only an explicitly chosen

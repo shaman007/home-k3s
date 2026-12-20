@@ -1,10 +1,8 @@
 # Rolling Talos cluster upgrade
 
-This is the default home-k8s upgrade procedure. Keep ordinary applications running,
-stop GPU consumers, ComfyUI, Nextcloud and Photon, and upgrade one node at a time. Let
-Longhorn synchronize replicas between maintenance steps. A full application
-shutdown with all volumes detached is a separate procedure, used only when the
-user explicitly chooses it. A Talos upgrade does not authorize a Kubernetes upgrade.
+For home-k8s cluster upgrades, scale all application workloads to zero before the
+first drain. Keep RIPE Atlas, Harbor, OpenBao, cluster infrastructure and monitoring
+running. Upgrade one node at a time and verify storage between nodes. A Talos upgrade does not authorize a Kubernetes upgrade.
 
 Live maintenance requires authorization for the target and scope. Follow
 [AGENTS.md](../AGENTS.md), including its prohibited commands. This runbook does not
@@ -62,7 +60,17 @@ Pause `argocd-application-controller` and `argocd-applicationset-controller`, pr
 their counts, and confirm they stopped. Identify other reconcilers/autoscalers that
 could undo maintenance changes. Do not disable unrelated controls by default.
 
-Stop these groups, preserving exact original counts:
+Inventory every namespace and controller, including applications added since
+the last upgrade. Keep networking, DNS, ingress, CSI/Longhorn, admission, identity
+and secrets, security agents, monitoring and their dependencies (including Keycloak
+and SeaweedFS S3) available alongside Atlas, Harbor and OpenBao. Preserve scheduled
+infrastructure checks and backups. Pause application CronJobs and finish or suspend
+active work. Check all affected volumes for redundancy before stopping each group.
+Stop application consumers first, then intermediaries, databases and caches,
+including mail and other singletons. Verify application pods have stopped and their
+PVCs have detached. Keep infrastructure volumes online. Record any shared mounts.
+
+These examples require particular care. The table is not an exhaustive inventory.
 
 | Group | Discovery and shutdown |
 | --- | --- |
@@ -76,11 +84,7 @@ If it is stopped during an incomplete rebuild, Longhorn can discard the incomple
 replica and leave the detached volume with a single surviving copy. Do not assume
 that stopping a large workload automatically preserves its storage redundancy.
 
-Preserve the ComfyUI execution mode. Restore its original replica count only after
-all nodes are upgraded. Leave other applications and infrastructure running.
-Suspend only relevant scheduled/active work or explicitly selected storage-heavy
-jobs, with original settings recorded; do not copy the full-shutdown procedure's
-blanket suspension into this rolling procedure.
+Preserve the ComfyUI execution mode and original counts, including zero.
 
 Before scaling StatefulSets down, verify `whenScaled: Retain` and preserve the
 original retention policy. Never remove PVCs or replica data to accelerate work.
@@ -238,9 +242,9 @@ Separate image staging, verified `kubectl drain` and reboot when needed.
 
 ## 6. Restore selected workloads and finish
 
-After all nodes run the target release and infrastructure works, restore saved
-database/cache counts before consumers, then Nextcloud/Collabora, Photon, ComfyUI and GPU
-consumers. Preserve originally stopped workloads. Verify GPU access in an actual
+After all nodes run the target release and infrastructure works, restore all saved
+database/cache counts, then intermediate services and application consumers,
+including Nextcloud/Collabora, Photon, ComfyUI and GPU consumers. Preserve originally stopped workloads. Verify GPU access in an actual
 GPU-configured workload and representative application requests; scheduling a GPU
 resource alone is insufficient.
 
