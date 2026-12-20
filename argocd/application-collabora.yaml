@@ -8,7 +8,7 @@ spec:
   project: applications
   source:
     repoURL: 'https://collaboraonline.github.io/online/'
-    targetRevision: 1.3.9
+    targetRevision: 1.3.10
     chart: collabora-online
     helm:
       values: |
