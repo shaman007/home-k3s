@@ -166,8 +166,8 @@ spec:
               cpu: 50m
               memory: 4Gi
             limits:
-              # TensorRT OCR model preparation exceeded the previous 6Gi limit.
-              memory: 10Gi
+              # Concurrent face, CLIP and OCR model loads exhausted the previous 10Gi limit.
+              memory: 16Gi
               nvidia.com/gpu: 1
       volumes:
         - name: tensorrt
