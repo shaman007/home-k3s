@@ -4,7 +4,7 @@ Database image updates must preserve the on-disk major version until a separate
 migration has been rehearsed and approved. A successful image pull or Kubernetes
 schema check does not establish data-directory or extension compatibility.
 
-The November 2026 migration targets are:
+The reviewed PostgreSQL migration targets are:
 
 | Application | PostgreSQL ceiling | Required compatibility |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ The November 2026 migration targets are:
 | Bitwarden Lite | 19 after verified cutover | Rehearse the current Lite application against its restored database. |
 | Mastodon | 19 after verified cutover | Rehearse Rails and preserve pg_stat_statements. |
 | Dawarich | 18 | Stable PostGIS image and successful spatial-data restore. |
-| Immich | 18 | Published stable Immich image with compatible VectorChord and pgvector. |
+| Immich | 19 | Immich v4, vendor PostgreSQL19 image with VectorChord1.x/pgvector0.8, isolated restore and application rehearsal. |
 | FerretDB | 17 | Published DocumentDB image paired with the FerretDB release. |
 | Harbor bundled database | 18 | Updated through the reviewed Harbor chart/vendor image, never a standalone postgres substitution. |
 
@@ -56,3 +56,7 @@ Primary references:
 - [PostGIS image releases](https://github.com/postgis/docker-postgis)
 - [FerretDB DocumentDB images](https://docs.ferretdb.io/installation/documentdb/docker/)
 - [Harbor releases and bundled database upgrades](https://github.com/goharbor/harbor/releases)
+
+The December 2026 Immich PostgreSQL19 cutover uses a separate data PVC; see
+[its migration procedure](migrations/immich-postgresql19.md). The PostgreSQL18
+claim remains protected for recovery. Other compatibility ceilings are unchanged.

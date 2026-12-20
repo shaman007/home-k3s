@@ -6,6 +6,8 @@ import re
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 PLAIN = "harbor.andreybondarenko.com/dockerhub/postgres"
 
@@ -106,10 +108,28 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
         rule = policy("immich/stateful-set-immich-postgres.yaml", package)
         source = (ROOT / "immich/stateful-set-immich-postgres.yaml").read_text()
         major = int(re.search(r"immich-app/postgres:(\d+)", source)[1])
-        self.assertTrue(permits(rule, f"{major}-vectorchord1.1.1-pgvector0.8.7"))
-        self.assertFalse(permits(rule, f"{major + 1}-vectorchord1.1.1-pgvector0.8.7"))
-        self.assertFalse(permits(rule, "19-vectorchord1.1.1-pgvector0.8.7"))
+        self.assertTrue(permits(rule, f"{major}-vectorchord1.5.0-pgvector0.8.7"))
+        self.assertTrue(permits(rule, f"{major}-vectorchord1.6.1-pgvector0.8.8"))
+        self.assertFalse(permits(rule, f"{major + 1}-vectorchord1.5.0-pgvector0.8.7"))
+        self.assertFalse(permits(rule, "18-vectorchord1.1.1-pgvector0.8.7"))
+        self.assertFalse(permits(rule, f"{major}-vectorchord2.0.0-pgvector0.8.7"))
+        self.assertFalse(permits(rule, f"{major}-vectorchord1.5.0-pgvector0.9.0"))
+        self.assertFalse(permits(rule, f"{major}-vectorchord1.5.0-pgvector0.8.7-upgrade"))
         self.assertFalse(permits(rule, "19rc2-vectorchord1.1.1"))
+
+    def test_immich_major_selects_a_matching_protected_data_volume(self):
+        """Never put a new PostgreSQL major on the previous data directory."""
+        sts = yaml.safe_load((ROOT / "immich/stateful-set-immich-postgres.yaml").read_text())
+        spec = sts["spec"]["template"]["spec"]
+        image = spec["containers"][0]["image"]
+        major = re.search(r"immich-app/postgres:(\d+)", image)[1]
+        volume = next(v for v in spec["volumes"] if v["name"] == "data")
+        self.assertEqual(volume["persistentVolumeClaim"]["claimName"], f"data-immich-postgres{major}-lh")
+        for path in (ROOT / "immich").glob("persistent-volume-claim-data-immich-postgres*-lh.yaml"):
+            pvc = yaml.safe_load(path.read_text())
+            options = pvc["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-options", "")
+            self.assertIn("Prune=false", options)
+            self.assertIn("Delete=false", options)
 
     def test_documentdb_major_is_capped_and_pair_requires_review(self):
         """Verify documentdb major is capped and pair requires review."""

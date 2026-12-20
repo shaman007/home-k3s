@@ -329,7 +329,7 @@
       "ignoreUnstable": true
     },
     {
-      "description": "Immich uses verified PostgreSQL18/VectorChord; PostgreSQL19 images and extension support are not yet available",
+      "description": "Immich PostgreSQL19 migration is rehearsed; keep VectorChord1.x and pgvector0.8 compatibility",
       "matchDatasources": [
         "docker"
       ],
@@ -339,7 +339,7 @@
       "matchDepNames": [
         "harbor.andreybondarenko.com/github/immich-app/postgres"
       ],
-      "allowedVersions": "/^18-vectorchord/",
+      "allowedVersions": "/^19-vectorchord1\\.[0-9]+\\.[0-9]+-pgvector0\\.8\\.[0-9]+$/",
       "ignoreUnstable": true
     },
     {
