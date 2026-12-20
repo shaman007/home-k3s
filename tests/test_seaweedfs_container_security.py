@@ -45,7 +45,7 @@ class SeaweedFSContainerSecurityTest(unittest.TestCase):
         for container in containers:
             repository = (
                 "docker.io/library/busybox"
-                if container["name"] == "prepare-data-and-tmp"
+                if container["name"] in {"prepare-data-and-tmp", "migrate-metadata"}
                 else "docker.io/chrislusf/seaweedfs"
             )
             with self.subTest(container=container["name"]):
@@ -81,19 +81,33 @@ class SeaweedFSContainerSecurityTest(unittest.TestCase):
             init["securityContext"]["capabilities"],
         )
 
-    def test_only_storage_services_mount_data(self):
-        """Verify only storage services mount data."""
-        for name in ("master", "volume", "filer"):
-            self.assertIn(
-                {"name": "data", "mountPath": "/data"},
-                self.containers[name]["volumeMounts"],
-                name,
-            )
-
-        self.assertNotIn(
-            "data",
-            [mount["name"] for mount in self.containers["s3"]["volumeMounts"]],
+    def test_storage_layout(self):
+        """Keep volume payloads on HDD and all active indexes on NVMe."""
+        spec = yaml.safe_load(MANIFEST.read_text())["spec"]
+        self.assertEqual((1, "Recreate"), (spec["replicas"], spec["strategy"]["type"]))
+        volumes = {v["name"]: v.get("hostPath") for v in self.pod_spec["volumes"]}
+        self.assertEqual(
+            {"path": "/var/mnt/storage/k8s/seaweedfs", "type": "Directory"},
+            volumes["data"],
         )
+        self.assertEqual("/var/lib/seaweedfs", volumes["nvme"]["path"])
+        init = self.pod_spec["initContainers"][-1]
+        self.assertEqual("migrate-metadata", init["name"])
+        self.assertTrue(init["securityContext"]["runAsNonRoot"])
+        self.assertIn("-dir.idx=/idx", self.containers["volume"]["args"])
+        self.assertIn("-dir=/data", self.containers["volume"]["args"])
+        for name, expected in {
+            "master": {"/data": ("nvme", "live")},
+            "filer": {"/data": ("nvme", "live")},
+            "volume": {"/data": ("data", None), "/idx": ("nvme", "live/idx")},
+            "s3": {},
+        }.items():
+            mounts = {
+                m["mountPath"]: (m["name"], m.get("subPath"))
+                for m in self.containers[name]["volumeMounts"]
+                if volumes[m["name"]]
+            }
+            self.assertEqual(expected, mounts, name)
 
 
 if __name__ == "__main__":

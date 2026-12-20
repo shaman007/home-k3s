@@ -42,7 +42,12 @@ spec:
               if [ "$(stat -c '%u:%g' /data)" != "1000:1000" ]; then
                 chown -R 1000:1000 /data
               fi
+              chown 1000:1000 /nvme
               chmod 1777 /tmp/master /tmp/volume /tmp/filer /tmp/s3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
           securityContext:
             runAsUser: 0
             runAsGroup: 0
@@ -56,6 +61,8 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: nvme
+              mountPath: /nvme
             - name: tmp-master
               mountPath: /tmp/master
             - name: tmp-volume
@@ -64,6 +71,88 @@ spec:
               mountPath: /tmp/filer
             - name: tmp-s3
               mountPath: /tmp/s3
+        - name: migrate-metadata
+          image: docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              set -eu
+              fail() { echo "SeaweedFS migration stopped: $*" >&2; exit 1; }
+              check_metadata() {
+                test -s "$1/m9333/conf" && test -s "$1/m9333/max_volume_id" || fail "missing master state"
+                for shard in "$1"/filerldb2/0[0-7]; do
+                  test -s "$shard/CURRENT" || fail "missing $shard/CURRENT"
+                  test -s "$shard/$(cat "$shard/CURRENT")" || fail "missing LevelDB manifest in $shard"
+                done
+                set -- "$1"/filerldb2/0[0-7]/CURRENT
+                test "$#" -eq 8 || fail "expected eight LevelDB shards"
+              }
+              check_indexes() {
+                for dat in *.dat; do
+                  test -f "$dat" && test -f "$1/${dat%.dat}.idx" || fail "missing data or index for $dat"
+                done
+              }
+
+              cd /data
+              test -s vol_dir.uuid || fail "missing HDD identity"
+              test "$(stat -c %d .)" != "$(stat -c %d /nvme)" || fail "expected separate filesystems"
+              exec 9>/nvme/.migration.lock
+              flock -n 9 || fail "concurrent migration"
+              if ! test -d .nvme-v1; then
+                test ! -e /nvme/live || fail "unpaired NVMe state"
+                check_metadata .
+                check_indexes .
+                stage=$(mktemp -d /nvme/staging.XXXXXXXX)
+                mkdir "$stage/idx"
+                cp -a m9333 master filerldb2 vol_dir.uuid "$stage/"
+                for dir in m9333 master filerldb2; do
+                  diff -qr "$dir" "$stage/$dir"
+                done
+                set -- ./*.sdx
+                if test -f "$1"; then
+                  set -- ./*.idx "$@"
+                else
+                  set -- ./*.idx
+                fi
+                cp -p "$@" "$stage/idx/"
+                sha256sum "$@" > "$stage/index.sha256"
+                (cd "$stage/idx" && sha256sum -cs ../index.sha256)
+                cmp vol_dir.uuid "$stage/vol_dir.uuid"
+                mv "$stage" /nvme/live
+                sync
+                mkdir .nvme-v1
+                # SeaweedFS prefers an index beside its .dat even with -dir.idx.
+                mv "$@" m9333 master filerldb2 .nvme-v1/
+                sync
+                touch .nvme-v1/complete
+                sync
+                echo "Verified cold copy of master, filer and $# index files"
+              fi
+              test -f .nvme-v1/complete || fail "incomplete cutover; inspect both disks offline"
+              for old in ./*.idx ./*.sdx m9333 master filerldb2; do
+                test ! -e "$old" || fail "unexpected HDD state: $old"
+              done
+              cmp vol_dir.uuid /nvme/live/vol_dir.uuid || fail "NVMe missing or paired with another HDD"
+              check_metadata /nvme/live
+              check_indexes /nvme/live/idx
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: nvme
+              mountPath: /nvme
       containers:
         # MASTER
         - name: master
@@ -96,8 +185,9 @@ spec:
             - name: master-metrics
               containerPort: 9091
           volumeMounts:
-            - name: data
+            - name: nvme
               mountPath: /data
+              subPath: live
             - name: tmp-master
               mountPath: /tmp
           securityContext:
@@ -135,6 +225,7 @@ spec:
             - "volume"
             - "-ip=0.0.0.0"
             - "-dir=/data"
+            - "-dir.idx=/idx"
             - "-max=0"
             - "-mserver=127.0.0.1:9333"
             - "-metricsPort=9092"
@@ -161,6 +252,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: nvme
+              mountPath: /idx
+              subPath: live/idx
             - name: tmp-volume
               mountPath: /tmp
           securityContext:
@@ -237,8 +331,9 @@ spec:
             - name: filer-metrics
               containerPort: 9093
           volumeMounts:
-            - name: data
+            - name: nvme
               mountPath: /data
+              subPath: live
             - name: tmp-filer
               mountPath: /tmp
           securityContext:
@@ -368,6 +463,10 @@ spec:
         - name: data
           hostPath:
             path: /var/mnt/storage/k8s/seaweedfs
+            type: Directory
+        - name: nvme
+          hostPath:
+            path: /var/lib/seaweedfs
             type: DirectoryOrCreate
         - name: tmp-master
           emptyDir: {}
