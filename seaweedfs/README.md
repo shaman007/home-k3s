@@ -8,6 +8,11 @@ Argo CD manages one Recreate replica on `talos-d4h-k5m`. Both paths are local to
 | NVMe `/var/lib/seaweedfs/live` | Master m9333, master directory and all eight filerldb2 shards |
 | NVMe `/var/lib/seaweedfs/live/idx` | Volume .idx and derived .sdx files |
 
+Use direct hostPath mounts for both NVMe directories. On this Talos node,
+`subPath` exposed empty overlay directories to the application containers.
+The init container checks the parent mount and prepares both paths before
+the runtime binds them. Verify the device inside each running container.
+
 ## Cutover
 
 Schedule a short S3 outage outside backup jobs. Verify the node mounts, free space and

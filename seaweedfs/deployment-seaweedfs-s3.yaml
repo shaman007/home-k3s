@@ -185,9 +185,8 @@ spec:
             - name: master-metrics
               containerPort: 9091
           volumeMounts:
-            - name: nvme
+            - name: metadata
               mountPath: /data
-              subPath: live
             - name: tmp-master
               mountPath: /tmp
           securityContext:
@@ -252,9 +251,8 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-            - name: nvme
+            - name: indexes
               mountPath: /idx
-              subPath: live/idx
             - name: tmp-volume
               mountPath: /tmp
           securityContext:
@@ -331,9 +329,8 @@ spec:
             - name: filer-metrics
               containerPort: 9093
           volumeMounts:
-            - name: nvme
+            - name: metadata
               mountPath: /data
-              subPath: live
             - name: tmp-filer
               mountPath: /tmp
           securityContext:
@@ -468,6 +465,14 @@ spec:
           hostPath:
             path: /var/lib/seaweedfs
             type: DirectoryOrCreate
+        # On Talos, kubelet subPath resolved to an empty overlay. Let the
+        # runtime bind the exact paths after the init container verifies them.
+        - name: metadata
+          hostPath:
+            path: /var/lib/seaweedfs/live
+        - name: indexes
+          hostPath:
+            path: /var/lib/seaweedfs/live/idx
         - name: tmp-master
           emptyDir: {}
         - name: tmp-volume

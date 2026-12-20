@@ -91,15 +91,18 @@ class SeaweedFSContainerSecurityTest(unittest.TestCase):
             volumes["data"],
         )
         self.assertEqual("/var/lib/seaweedfs", volumes["nvme"]["path"])
+        self.assertEqual({"path": "/var/lib/seaweedfs/live"}, volumes["metadata"])
+        self.assertEqual({"path": "/var/lib/seaweedfs/live/idx"}, volumes["indexes"])
         init = self.pod_spec["initContainers"][-1]
+        self.assertIn({"name": "nvme", "mountPath": "/nvme"}, init["volumeMounts"])
         self.assertEqual("migrate-metadata", init["name"])
         self.assertTrue(init["securityContext"]["runAsNonRoot"])
         self.assertIn("-dir.idx=/idx", self.containers["volume"]["args"])
         self.assertIn("-dir=/data", self.containers["volume"]["args"])
         for name, expected in {
-            "master": {"/data": ("nvme", "live")},
-            "filer": {"/data": ("nvme", "live")},
-            "volume": {"/data": ("data", None), "/idx": ("nvme", "live/idx")},
+            "master": {"/data": ("metadata", None)},
+            "filer": {"/data": ("metadata", None)},
+            "volume": {"/data": ("data", None), "/idx": ("indexes", None)},
             "s3": {},
         }.items():
             mounts = {
