@@ -1,7 +1,7 @@
 # Rolling Talos cluster upgrade
 
 This is the default home-k8s upgrade procedure. Keep ordinary applications running,
-stop GPU consumers, Nextcloud and Photon, and upgrade one node at a time. Let
+stop GPU consumers, ComfyUI, Nextcloud and Photon, and upgrade one node at a time. Let
 Longhorn synchronize replicas between maintenance steps. A full application
 shutdown with all volumes detached is a separate procedure, used only when the
 user explicitly chooses it. A Talos upgrade does not authorize a Kubernetes upgrade.
@@ -68,6 +68,7 @@ Stop these groups, preserving exact original counts:
 | --- | --- |
 | GPU consumers | Inspect requests/limits, runtime class, placement and actual GPU use, including Jobs and other controllers. Current consumers include Immich server/ML, Ollama variants, NLLB and Plex; rediscover rather than relying only on names. |
 | Nextcloud | Suspend its scheduled/active work, stop web/Collabora consumers, wait for termination, then stop its database/cache. Retain PVCs. |
+| ComfyUI | Scale `comfyui/comfyui` to zero even with `--cpu` before the first drain. Verify redundant copies before stopping and wait for the data volume to detach. |
 | Photon | Scale `dawarich/photon` to zero and wait for its large data volume to detach, avoiding repeated relocation/rebuilds. |
 
 Stop Photon before the first node reboot, while its redundant copies are healthy.
@@ -75,8 +76,8 @@ If it is stopped during an incomplete rebuild, Longhorn can discard the incomple
 replica and leave the detached volume with a single surviving copy. Do not assume
 that stopping a large workload automatically preserves its storage redundancy.
 
-ComfyUI configured with `--cpu` is not a GPU consumer. Do not change its execution
-mode as part of an OS upgrade. Leave other applications and infrastructure running.
+Preserve the ComfyUI execution mode. Restore its original replica count only after
+all nodes are upgraded. Leave other applications and infrastructure running.
 Suspend only relevant scheduled/active work or explicitly selected storage-heavy
 jobs, with original settings recorded; do not copy the full-shutdown procedure's
 blanket suspension into this rolling procedure.
@@ -238,7 +239,7 @@ Separate image staging, verified `kubectl drain` and reboot when needed.
 ## 6. Restore selected workloads and finish
 
 After all nodes run the target release and infrastructure works, restore saved
-database/cache counts before consumers, then Nextcloud/Collabora, Photon and GPU
+database/cache counts before consumers, then Nextcloud/Collabora, Photon, ComfyUI and GPU
 consumers. Preserve originally stopped workloads. Verify GPU access in an actual
 GPU-configured workload and representative application requests; scheduling a GPU
 resource alone is insufficient.
