@@ -87,6 +87,7 @@ PROJECT_PLATFORM = {
 }
 
 PROJECT_STORAGE = {
+    "hdd-storage",
     "kubernetes-snapshot-controller",
     "longhorn",
     "longhorn-custom",

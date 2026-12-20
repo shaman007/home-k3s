@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hdd-storage
+resources:
+  - access.yaml
+  - daemonset.yaml
+configMapGenerator:
+  - name: mount-hdd
+    files:
+      - mount.py
+      - openbao-root.cert

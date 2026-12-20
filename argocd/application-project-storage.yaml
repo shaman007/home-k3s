@@ -24,6 +24,8 @@ spec:
       namespace: longhorn-system
     - server: https://kubernetes.default.svc
       namespace: seaweedfs
+    - server: https://kubernetes.default.svc
+      namespace: hdd-storage
   clusterResourceWhitelist:
     - group: storage.k8s.io
       kind: StorageClass

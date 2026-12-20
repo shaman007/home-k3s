@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: mount-hdd
+  namespace: hdd-storage
+spec:
+  selector:
+    matchLabels: {app: mount-hdd}
+  template:
+    metadata:
+      labels: {app: mount-hdd}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: talos-d4h-k5m
+      serviceAccountName: mount-hdd
+      automountServiceAccountToken: false
+      containers:
+        - name: mount
+          image: harbor.andreybondarenko.com/dockerhub/library/python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+          command: [python3, -IBu, /scripts/mount.py]
+          securityContext:
+            privileged: true
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            exec:
+              command: [/bin/busybox, test, -f, /target/pool/.hdd-78ac8ecb-0874-4476-a89e-ea3482b90281]
+            periodSeconds: 10
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: auth, mountPath: /auth, readOnly: true}
+            - {name: root, mountPath: /host}
+            - {name: tools, mountPath: /host/usr, readOnly: true}
+            - {name: dev, mountPath: /host/dev}
+            - {name: target, mountPath: /target, mountPropagation: Bidirectional}
+      volumes:
+        - name: scripts
+          configMap: {name: mount-hdd}
+        - name: auth
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: vault
+                  expirationSeconds: 600
+                  path: jwt
+        - name: root
+          emptyDir: {medium: Memory, sizeLimit: 48Mi}
+        - name: tools
+          hostPath: {path: /usr, type: Directory}
+        - name: dev
+          hostPath: {path: /dev, type: Directory}
+        - name: target
+          hostPath: {path: /var/mnt/storage-new}
