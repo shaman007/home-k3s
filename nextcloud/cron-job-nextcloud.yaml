@@ -37,7 +37,7 @@ spec:
           priorityClassName: homelab-batch
           containers:
           - name: previews
-            image: harbor.andreybondarenko.com/library/php:2026-12-14-024304
+            image: harbor.andreybondarenko.com/library/php:2026-12-21-023001
             imagePullPolicy: IfNotPresent
             securityContext:
               runAsUser: 33
