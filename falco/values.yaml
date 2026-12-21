@@ -162,25 +162,6 @@ customRules:
           or (fd.cip = 192.168.30.209 and fd.sip = 192.168.30.209)
           or (fd.cip = 192.168.30.242 and fd.sip = 192.168.30.242)
         )
-    - macro: longhorn_reviewed_preexec_stdio
-      condition: >
-        evt.type = dup3 and fd.type = ipv4 and fd.l4proto = tcp
-        and (
-          (evt.rawres = 0 and fd.num = 0 and evt.rawarg.oldfd = 33
-            and fd.is_server = true and fd.cip = 10.42.1.14
-            and fd.sip = 10.42.1.240 and fd.sport = 8501)
-          or (evt.rawarg.oldfd = 37 and fd.is_server = false
-            and fd.cip = 10.42.1.240 and fd.sip = 10.42.2.234 and fd.sport = 11583
-            and ((evt.rawres = 1 and fd.num = 1) or (evt.rawres = 2 and fd.num = 2)))
-        )
-        and k8s.ns.name = longhorn-system
-        and k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b
-        and container.name = instance-manager
-        and container.image.repository = docker.io/longhornio/longhorn-instance-manager
-        and container.image.tag = v1.13.0 and user.uid = 0
-        and proc.name = longhorn-instan and proc.pname = longhorn-instan
-        and proc.exepath = /usr/local/bin/longhorn-instance-manager
-        and proc.duration > 0 and proc.duration < 1000000
     - rule: Terminal shell in container
       output: Terminal shell in container | process=%proc.name executable=%proc.exepath
         parent=%proc.pname container_id=%container.id container=%container.name image=%container.image.repository
@@ -219,8 +200,7 @@ customRules:
         exceptions: append
       condition: >
         and container.id != "runtime"
-        and not (metallb_reviewed_preexec_stdin
-          or longhorn_reviewed_preexec_stdio)
+        and not metallb_reviewed_preexec_stdin
       # Confirmed backup SSH client; no blanket sshd or namespace exception.
       exceptions:
       - name: backup_rsync_incoming_ssh
@@ -281,23 +261,19 @@ customRules:
         and k8s.ns.name = longhorn-system and container.name = instance-manager
         and container.image.repository = docker.io/longhornio/longhorn-instance-manager
         and user.uid = 0
-        and (
-          (k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b
-            and container.image.tag = v1.13.0)
-          or (k8s.pod.name = instance-manager-4d133ecb16263416890559cdf710eba4
-            and container.image.tag = v1.13.1)
-        )
+        and k8s.pod.name startswith instance-manager-
+        and container.image.tag startswith v1.13.
         and (
           (evt.type in (clone, clone3, fork, vfork, execve, execveat, procexit)
-            and (proc.name = longhorn-instan or proc.pname = longhorn-instan))
-          or ((evt.type in (open, openat, openat2, close, pipe, pipe2, socket, socketpair,
-              accept, accept4, connect, dup, dup2, dup3)
-              or (evt.type = fcntl and evt.arg.cmd in (F_DUPFD, F_DUPFD_CLOEXEC)))
-            and ((proc.pname = longhorn-instan and proc.duration < 1000000000)
-              or (proc.name = longhorn-instan
-                and (evt.type in (open, openat, openat2, pipe, pipe2, dup, dup2, dup3, fcntl)
-                  or fd.num = 144
-                  or (container.image.tag = v1.13.1 and fd.num in (15, 21))))))
+            and proc.pname = longhorn-instan)
+          or (proc.name = longhorn-instan and proc.pname != longhorn-instan
+            and (evt.type in (pipe, pipe2, dup, dup2, dup3)
+              or (evt.type = fcntl and evt.arg.cmd in (F_DUPFD, F_DUPFD_CLOEXEC))
+              or (evt.type in (open, openat, openat2, close)
+                and (fd.name = /dev/null or fd.type = pipe))))
+          or (proc.pname = longhorn-instan and proc.duration < 1000000000
+            and (evt.type in (socket, socketpair, accept, accept4, connect, dup, dup2, dup3)
+              or (evt.type = openat and fd.name startswith /tmp/kubelet-detect-safe-umount)))
         )
       output: Longhorn instance-manager descriptor lifecycle | process=%proc.name
         executable=%proc.exepath parent=%proc.pname pid=%proc.pid tid=%thread.tid

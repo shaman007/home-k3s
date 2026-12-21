@@ -317,124 +317,46 @@ container name. Do not whitelist a container ID or remove the workload scope.
 Four later read-only probes emitted no events; the prefix correction protects
 the same scope when container name metadata is incomplete.
 
-## Temporary Longhorn descriptor investigation
+## Longhorn mount checks
 
-`Longhorn instance-manager descriptor lifecycle` is a Notice-only diagnostic for
-two reviewed UID 0 containers named `instance-manager` in `longhorn-system`.
-Each Pod is paired with its own `docker.io/longhornio/longhorn-instance-manager` tag.
+Keep every Longhorn redirect Warning in Falco and Loki. Only the Sidekick
+Alertmanager relay may suppress a notification. The former static exception
+for one v1.13.0 Pod and the v1.13.1 node, Pod and descriptor pins are retired.
 
-| Pod | Tag |
-| --- | --- |
-| `instance-manager-8e7770903fa89374fe9364ff07c7111b` | `v1.13.0` |
-| `instance-manager-4d133ecb16263416890559cdf710eba4` | `v1.13.1` |
+The Notice rule records selected lifecycle events for UID 0 in the
+`instance-manager` container of `longhorn-system` using
+`docker.io/longhornio/longhorn-instance-manager:v1.13.x`. Limit parent
+opens and closes and child file events to probe evidence. Earlier broad
+capture caused Loki gateway rate limiting. After rollout check gateway POST
+errors, Sidekick delivery counters and sensor drops on every node.
 
-It records clone/exec/exit for the manager and its direct children, and descriptor
-creation, open/close, connect/accept, pipe, dup and fcntl duplication events for
-the manager and direct children younger than one second. Parent socket/close tracking is
-limited to fd 144 and, on v1.13.1, descriptors 15 and 21. Parent opens, pipes and duplications
-remain visible to identify a different source descriptor on the next launch.
-Failed calls are omitted except connection attempts; non-duplicating fcntl
-calls are omitted. Post-exec names are intentionally not restricted: an unexpected executable must remain observable. The output
-contains only explicit process identity, numeric syscall/descriptor fields,
-file names and socket endpoints; no argv, environment, buffers or payloads.
-Descriptor inode is Falco-enriched context, not independent kernel proof.
+The relay matches the exact Warning text and timestamp, node, container ID,
+Pod (instance-manager followed by 32 hex digits), image and UID across the
+trace. It derives the source of stdin from the parent's /dev/null open and
+stdout/stderr from the first subsequent pipe write end immediately before
+clone. A successful TCP dup3 must occur during the first millisecond. The
+same child must execute /usr/bin/umount within 2 ms, open a numeric
+/tmp/kubelet-detect-safe-umount probe and exit within 30 ms. Child socket
+activity, conflicting descriptor evidence or incomplete evidence keeps the
+notification visible. Descriptor attribution is sensor context, not a proof
+of kernel state.
 
-On the next Warning, query Loki by the same container ID and host PID around its
-event timestamp, including the parent PID before it and the child's subsequent
-exec/exit. Use process age/time to distinguish PID reuse:
+* IPv6 loopback clients use ports 8500–8503. IPv4 loopback server uses 8500.
+* For other addresses require the Pod network and Hubble identities in the
+  default cluster, Longhorn namespace and service account. Match the exact
+  forwarded TCP tuple within two seconds for manager DaemonSet requests to
+  the reporting instance manager on 8501 or outbound instance-manager
+  traffic to another instance manager on 10000–11999.
+* A connection to the same Pod IP on 10000–11999 can bypass Hubble. Verify
+  ownership of that address through concurrent manager traffic to 8501.
+  This confirms address ownership only. The full probe trace is still required.
 
-```logql
-{job="falco", rule="Longhorn instance-manager descriptor lifecycle"}
-  | json | output_fields_container_id="<container-id>"
-```
-
-Compare pipe return descriptors, open/close/reuse, oldfd/newfd, descriptor inode,
-connection, clone flags and executable. A network-labelled recurrence on
-2026-11-30 at 10:42:45.361223801 UTC was correlated to child PID 139873 in
-container `4a69958138fe`: oldfd 33 was duplicated to stdin 75,421 ns after clone;
-the child executed `/usr/bin/umount` 0.243 ms later, opened
-`/tmp/kubelet-detect-safe-umount590983184`, and exited at age 6.871 ms. The parent
-had opened `/dev/null` as fd 33 immediately before clone. Falco instead attributed
-the dup to the internal manager connection `10.42.1.14 -> 10.42.1.240:8501`.
-This supports benign mount-check startup; the exact sensor attribution defect
-is not established, and parent close tracking did not cover fd 33.
-
-On 2026-12-14 at 14:24:05 UTC, child 170783 in the same container duplicated
-oldfd 37 to stdout and stderr at ages 80,691 and 82,354 ns. Both endpoints
-belonged to Longhorn instance managers. Within 0.28 ms the child executed
-`/usr/bin/umount`, opened a `kubelet-detect-safe-umount` file and exited
-within 11 ms.
-
-`longhorn_reviewed_preexec_stdio` requires a successful IPv4/TCP `dup3` with
-matching result and destination descriptor. It covers two observed cases.
-
-* Server side, oldfd 33 to stdin, `10.42.1.14 -> 10.42.1.240:8501`.
-* Client side, oldfd 37 to stdout or stderr, `10.42.1.240 -> 10.42.2.234:11583`.
-
-Both require the exact reviewed Pod, container name, image/tag, UID 0, both
-process/parent names `longhorn-instan`, executable
-`/usr/local/bin/longhorn-instance-manager`, and process age greater than zero
-and less than 1 ms. The ephemeral client port can vary. The Notice lifecycle
-rule still records these events in Loki.
-
-The predicate matches the observed pre-exec shape; Falco cannot require a future
-`execve` or correlate the parent's earlier `/dev/null` open in this stateless
-exception. It is not an `umount` allowlist or proof that every matching future
-event is benign. Keep the scoped lifecycle diagnostic for follow-up; re-review
-the Pod/image/endpoint/fd pins after replacement or upgrades. Loki retention
-applies. The earlier 2026-11-29 stdout/stderr event remains outside this exception.
-
-Before publication, an authorized temporary copy can be hot-reloaded through
-`/etc/falco/falco_rules.local.yaml` and a dedicated
-`/etc/falco/config.d/longhorn-diagnostics.yaml` selector overlay. These paths are
-Pod-local emptyDir volumes: they disappear on Pod replacement. Keep the repository
-values as the durable source, publish them through the normal user-controlled
-Git workflow. Before publishing, remove the two temporary files and hot-reload
-the sensors so the local and chart-managed copies cannot be loaded together.
-Then publish and verify the chart-managed rule on every node; diagnostics have
-a short gap between overlay removal and publication. The security Warning stays
-enabled throughout. Do not pause Argo reconciliation for this overlay.
-
-Keep this scoped to the two reviewed Pods. An initial broader capture on all managers
-caused Loki gateway POST rate-limit failures; the final Pod/fd scope restored
-delivery. Check Sidekick destination error counters as well as sensor drops: zero
-sensor drops alone does not prove delivery to Loki. Do not expand this to all
-managers without measuring the resulting event rate.
-
-### Longhorn v1.13.1 loopback redirects (2026-12-16)
-
-On `talos-qlw-pbh` the 15:22:49 and 15:36:09 UTC warnings had no matching
-lifecycle trace. They remain unconfirmed. At 15:39:29 UTC the new diagnostic
-recorded parent 184550 opening `/dev/null` as fd 15 and creating pipe 20/21.
-Child 147053 mapped 15 to stdin and 21 to stdout/stderr, executed
-`/usr/bin/umount` at age 0.263 ms, opened a numeric
-`/tmp/kubelet-detect-safe-umount` probe and exited at 7.660 ms. This sample
-had ordinary file and pipe descriptors.
-
-For this Pod the notification filter in `falco/enricher/longhorn.py` leaves
-Falco and Loki warnings intact. It only considers successful TCP `dup3`
-events before age 1 ms with matching loopback addresses on both ends.
-
-| Address | Service port | Side | Source fd | Destination |
-| --- | --- | --- | --- | --- |
-| `::1` | 8501 | client | 15 | stdin |
-| `127.0.0.1` | 8500 | server | 15 | stdin |
-| `::1` | 8503 | client | 21 | stdout or stderr |
-
-After 350 ms the relay queries the existing Loki gateway for one container
-from 5 ms before to 31 ms after the event. It matches the exact Warning text
-and timestamp and checks the parent setup, child PID and clone time, one
-successful umount exec, probe file and exit within 30 ms. A missing event,
-unexpected endpoint, ambiguous match, timeout or truncated result keeps the
-notification visible. Verify the Alertmanager expiry remains 900 seconds
-when changing Sidekick. Recheck the trace on upgrades. Never extend the
-exception to all loopback sockets.
-
-For temporary diagnosis with the chart rule already present, append a
-condition-only override of the same Notice rule using a Pod-local
-`config.d` file with `rules_files` pointing to the temporary override.
-Validate the merged configuration first, then remove the overlay after
-capture and verify the original six rules are enabled.
+After 350 ms query Loki for the container from 5 ms before to 31 ms after
+the event. Keep Sidekick expiry at 900 seconds. Missing or truncated data,
+unknown identities, timeouts and unreviewed peers must forward. After
+publication compare Loki Warnings and Notice events with the relay's
+confirmed-probe messages and all Alertmanager replicas. Verify that new
+versions, ports and deployment changes remain within the reviewed scope.
 
 ### FRR descriptor 10 and notification time (2026-12-01)
 

@@ -9,6 +9,15 @@ import yaml
 from falco.enricher import longhorn as lh
 from falco.enricher import relay
 
+POD = "instance-manager-" + "a" * 32
+NODE = "node-a"
+REVIEWED = [
+    (15, 0, "ipv6", "::1", 8501, False),
+    (16, 0, "ipv6", "::1", 8502, False),
+    (33, 0, "ipv4", "127.0.0.1", 8500, True),
+    (23, 1, "ipv6", "::1", 8503, False),
+    (144, 2, "ipv6", "::1", 8501, False),
+]
 BIRTH = 1797435569532922990
 CID = "0123456789ab"
 PROBE = "/tmp/kubelet-detect-safe-umount3300754794"  # nosec B108
@@ -20,7 +29,7 @@ def record(kind, age, parent=False, **fields):
     data = {
         "container.id": CID,
         "k8s.ns.name": "longhorn-system",
-        "k8s.pod.name": lh.POD,
+        "k8s.pod.name": POD,
         "container.image.repository": lh.IMAGE,
         "container.image.tag": "v1.13.1",
         "user.uid": 0,
@@ -35,7 +44,7 @@ def record(kind, age, parent=False, **fields):
         **fields,
     }
     return {
-        "hostname": lh.NODE,
+        "hostname": NODE,
         "source": "syscall",
         "rule": lh.NOTICE,
         "priority": "Notice",
@@ -67,8 +76,13 @@ def fixture(shape):
     )
     warning.update(rule=lh.RULE, output=DESCRIPTION + "\n", priority="Warning")
     rows = [
-        record("openat", -120000, True, **{"fd.name": "/dev/null", "evt.rawres": 15}),
-        record("pipe2", -100000, True, **{"evt.rawarg.fd2": 21}),
+        record(
+            "openat",
+            -120000,
+            True,
+            **{"fd.name": "/dev/null", "evt.rawres": old if fd == 0 else 15},
+        ),
+        record("pipe2", -100000, True, **{"evt.rawarg.fd2": old if fd else 21}),
         record("clone", 0),
         warning,
         record("execve", 263482),
@@ -80,7 +94,13 @@ def fixture(shape):
         record("procexit", 7660193),
     ]
     alert = {
-        "labels": {**lh.IDENTITY, "container_id": CID, "proc_exepath": "/tini"},
+        "labels": {
+            **lh.IDENTITY,
+            "hostname": NODE,
+            "k8s_pod_name": POD,
+            "container_id": CID,
+            "proc_exepath": "/tini",
+        },
         "annotations": {"description": DESCRIPTION},
         "endsAt": "2026-12-16T15:54:29.532Z",
     }
@@ -103,16 +123,104 @@ class LonghornAlerts(unittest.TestCase):
         self.assertEqual(notice["rule"], lh.NOTICE)
         self.assertEqual(notice["priority"], "NOTICE")
         condition = " ".join(notice["condition"].split())
-        self.assertIn(
-            f"(k8s.pod.name = {lh.POD} and container.image.tag = v1.13.1)", condition
-        )
+        self.assertIn("k8s.pod.name startswith instance-manager-", condition)
         self.assertIn("container.name = instance-manager", condition)
-        self.assertIn("container.image.tag = v1.13.1 and fd.num in (15, 21)", condition)
-        self.assertNotIn(lh.POD, rules["runtime-safe-output.yaml"])
+        self.assertNotIn("fd.num", condition)
+        self.assertNotIn("longhorn", rules["runtime-safe-output.yaml"])
+
+    def test_dynamic_identity(self):
+        """Pod, node and patch can rotate together, never within a trace."""
+        alert, rows = fixture(REVIEWED[1])
+        for row in rows:
+            row["hostname"] = alert["labels"]["hostname"] = "node-b"
+            row["output_fields"]["k8s.pod.name"] = alert["labels"]["k8s_pod_name"] = (
+                "instance-manager-" + "b" * 32
+            )
+            row["output_fields"]["container.image.tag"] = "v1.13.4"
+        self.assertTrue(check(alert, rows))
+        rows[0]["hostname"] = NODE
+        self.assertFalse(check(alert, rows))
+
+    def test_network_identity(self):
+        """Exercise manager, cross-Pod and self connections and incomplete flows."""
+        for server, local in [(True, False), (False, False), (True, True)]:
+            alert, rows = fixture(REVIEWED[3])
+            f = rows[3]["output_fields"]
+            src, dst = "10.42.1.5", "10.42.2.16"
+            if local:
+                src = dst
+            port = 8501 if server and not local else 10816
+            f.update(
+                {
+                    "fd.type": "ipv4",
+                    "fd.cip": src,
+                    "fd.sport": port,
+                    "fd.is_server": server,
+                    "fd.name": f"{src}:33000->{dst}:{port}",
+                }
+            )
+            labels = [
+                "k8s:io.cilium.k8s.policy.serviceaccount=longhorn-service-account"
+            ]
+            im = {
+                "namespace": "longhorn-system",
+                "cluster_name": "default",
+                "pod_name": POD,
+                "labels": labels
+                + [
+                    "k8s:longhorn.io/component=instance-manager",
+                    "k8s:longhorn.io/managed-by=longhorn-manager",
+                ],
+            }
+            manager = {
+                **im,
+                "pod_name": "longhorn-manager-abcde",
+                "labels": labels + ["k8s:app=longhorn-manager"],
+                "workloads": [{"kind": "DaemonSet", "name": "longhorn-manager"}],
+            }
+            flow = {
+                "time": "2026-12-16T15:39:29.532Z",
+                "verdict": "FORWARDED",
+                "trace_observation_point": "TO_ENDPOINT",
+                "is_reply": False,
+                "IP": {"source": "10.42.1.5", "destination": dst},
+                "l4": {
+                    "TCP": {
+                        "source_port": 33000,
+                        "destination_port": 8501 if local else port,
+                    }
+                },
+                "source": manager if server or local else im,
+                "destination": im
+                if server or local
+                else {**im, "pod_name": "instance-manager-" + "c" * 32},
+            }
+
+            def verify(alert=alert, rows=rows, flow=flow):
+                return lh.confirmed(
+                    alert, lambda *_: rows, lambda _: None, lambda *_: [{"flow": flow}]
+                )
+
+            self.assertFalse(check(alert, rows))
+            self.assertTrue(verify())
+            flow["verdict"] = "DROPPED"
+            self.assertFalse(verify())
+            flow["verdict"] = "FORWARDED"
+            for changes in ({"namespace": "other"}, {"labels": []}):
+                with patch.dict(flow["source"], changes):
+                    self.assertFalse(verify())
+            with patch.dict(flow, time="2026-12-16T15:40:00Z"):
+                self.assertFalse(verify())
+            with patch.dict(flow["l4"]["TCP"], destination_port=4444):
+                self.assertFalse(verify())
+            with patch.dict(f, **{"fd.sport": 4444, "fd.name": f"{src}:33000->{dst}:4444"}):
+                self.assertFalse(verify())
+            f["fd.name"] = f"{src}:33000->203.0.113.1:{port}"
+            self.assertFalse(verify())
 
     def test_require_complete_trace_for_each_tuple(self):
         """Require the full probe for every accepted descriptor."""
-        for shape in lh.REVIEWED:
+        for shape in REVIEWED:
             alert, rows = fixture(shape)
             self.assertTrue(check(alert, rows[::-1]))
             for index in range(len(rows)):
@@ -122,7 +230,7 @@ class LonghornAlerts(unittest.TestCase):
             self.assertFalse(
                 check(
                     alert,
-                    rows + [record("close", -1000, True, **{"evt.rawarg.fd": 15})],
+                    rows + [record("close", -1000, True, **{"evt.rawarg.fd": shape[0]})],
                 )
             )
 
@@ -132,14 +240,14 @@ class LonghornAlerts(unittest.TestCase):
         for index, field, value in [
             (0, "proc.pid", 1),
             (0, "fd.name", "/dev/other"),
-            (1, "evt.rawarg.fd2", 22),
+            (1, "evt.rawarg.fd2", 15),
             (2, "evt.time", BIRTH + 1),
             (3, "evt.rawres", 1),
             (3, "evt.rawarg.oldfd", 16),
             (3, "fd.name", "::1:42500->2001:db8::1:8501"),
             (3, "fd.cip", "::2"),
             (3, "fd.is_server", True),
-            (3, "fd.sport", 8503),
+            (3, "fd.sport", 9000),
             (3, "fd.l4proto", "udp"),
             (3, "proc.duration", 0),
             (3, "proc.exepath", "/bin/sh"),
@@ -164,7 +272,7 @@ class LonghornAlerts(unittest.TestCase):
 
     def test_evidence_unavailable_or_mismatched(self):
         """Fail open when lookup or message correlation fails."""
-        alert, rows = fixture(next(iter(lh.REVIEWED)))
+        alert, rows = fixture(next(iter(REVIEWED)))
         for error in (TimeoutError(), ValueError(), KeyError()):
             with patch.object(lh, "lookup", side_effect=error) as lookup:
                 self.assertFalse(lh.confirmed(alert, lookup, lambda _: None))

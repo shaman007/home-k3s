@@ -86,26 +86,6 @@ def reviewed_macro_matches(macros, name, event):
     return result
 
 
-def longhorn_redirect_event():
-    """Reproduce the observed Longhorn mount check before exec."""
-    # Network-labelled recurrence captured on 2026-11-30: this exact child
-    # subsequently exec'd umount and checked kubelet-detect-safe-umount.
-    return {
-        "evt.type": "dup3", "evt.rawres": 0, "evt.rawarg.oldfd": 33,
-        "fd.num": 0, "fd.type": "ipv4", "fd.l4proto": "tcp",
-        "fd.is_server": True, "fd.cip": "10.42.1.14",
-        "fd.sip": "10.42.1.240", "fd.sport": 8501,
-        "k8s.ns.name": "longhorn-system",
-        "k8s.pod.name": "instance-manager-8e7770903fa89374fe9364ff07c7111b",
-        "container.name": "instance-manager",
-        "container.image.repository": "docker.io/longhornio/longhorn-instance-manager",
-        "container.image.tag": "v1.13.0", "user.uid": 0,
-        "proc.name": "longhorn-instan", "proc.pname": "longhorn-instan",
-        "proc.exepath": "/usr/local/bin/longhorn-instance-manager",
-        "proc.duration": 75421,
-    }
-
-
 class FalcoRuntimeTest(unittest.TestCase):
     """These are security/coverage contracts, not proof of actual BPF attachment."""
 
@@ -180,7 +160,7 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertEqual(
             (
                 'and container.id != "runtime" and not '
-                "(metallb_reviewed_preexec_stdin or longhorn_reviewed_preexec_stdio)"
+                "metallb_reviewed_preexec_stdin"
             ),
             " ".join(redirect["condition"].split()),
         )
@@ -254,7 +234,6 @@ class FalcoRuntimeTest(unittest.TestCase):
             {
                 "reviewed_go_preexec_stdin_setup",
                 "metallb_reviewed_preexec_stdin",
-                "longhorn_reviewed_preexec_stdio",
             },
             set(macros),
         )
@@ -344,50 +323,6 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertIn("%evt.rawarg.oldfd", rule["output"])
         self.assertIn("%proc.exepath", rule["output"])
 
-    def test_longhorn_preexec_exception_preserves_unreviewed_redirects(self):
-        """Limit pre-exec exceptions to the reviewed Longhorn redirects."""
-        rules = yaml.safe_load(
-            yaml.safe_load((ROOT / "falco/values.yaml").read_text())
-            ["customRules"]["runtime-safe-output.yaml"]
-        )
-        macros = {r["macro"]: r["condition"] for r in rules if "macro" in r}
-        event = longhorn_redirect_event()
-        def excluded(candidate):
-            return any(reviewed_macro_matches(macros, name, candidate) for name in (
-                "metallb_reviewed_preexec_stdin",
-                "longhorn_reviewed_preexec_stdio"))
-        # Both redirects preceded the same umount mount check on 2026-12-14.
-        output = {
-            "evt.rawarg.oldfd": 37, "fd.is_server": False,
-            "fd.cip": "10.42.1.240", "fd.sip": "10.42.2.234", "fd.sport": 11583,
-        }
-        cases = [event] + [
-            {**event, **output, "evt.rawres": fd, "fd.num": fd, "proc.duration": age}
-            for fd, age in ((1, 80691), (2, 82354))
-        ]
-        for case in cases:
-            self.assertTrue(excluded(case))
-            for field, original in case.items():
-                changed = (not original if isinstance(original, bool) else
-                           original + 1 if isinstance(original, int) else "other")
-                if field == "proc.duration":
-                    changed = 1000000
-                with self.subTest(field=field, fd=case["fd.num"]):
-                    self.assertFalse(excluded({**case, field: changed}))
-                    incomplete = case.copy()
-                    incomplete.pop(field)
-                    self.assertFalse(excluded(incomplete))
-            for fd in {0, 1, 2, 3} - ({0} if case is event else {1, 2}):
-                self.assertFalse(excluded({**case, "evt.rawres": fd, "fd.num": fd}))
-        for field, candidates in {
-            "fd.num": [1, 2], "evt.type": ["dup", "dup2"],
-            "evt.rawarg.oldfd": [61, 144],
-            "proc.exepath": ["/bin/sh", "/usr/bin/umount", ""],
-            "proc.duration": [0, 1000000, 1000001],
-        }.items():
-            for value in candidates:
-                self.assertFalse(excluded(dict(event, **{field: value})))
-
     def test_longhorn_context_preserves_alert_and_limits_sensitive_output(self):
         """Verify longhorn context preserves alert and limits sensitive output."""
         values = yaml.safe_load((ROOT / "falco/values.yaml").read_text())
@@ -398,9 +333,9 @@ class FalcoRuntimeTest(unittest.TestCase):
         self.assertNotIn("override", rule)
         for guard in (
             "k8s.ns.name = longhorn-system",
-            "k8s.pod.name = instance-manager-8e7770903fa89374fe9364ff07c7111b",
+            "k8s.pod.name startswith instance-manager-",
             "container.image.repository = docker.io/longhornio/longhorn-instance-manager",
-            "container.image.tag = v1.13.0",
+            "container.image.tag startswith v1.13.",
             "user.uid = 0",
             "proc.pname = longhorn-instan and proc.duration < 1000000000",
         ):

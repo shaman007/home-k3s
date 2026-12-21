@@ -117,6 +117,15 @@ def confirms(rows, key):
 def query(key):
     """Fetch bounded flow observations for the full TCP tuple from Relay."""
     src, port, dst, _, instant = key
+    return observe(src, port, dst, 8081, instant)
+
+
+def observe(src, port, dst, service, instant):
+    """Only use validated addresses and numeric ports for the bounded query."""
+    source = ["--from-ip", src, "--from-port", str(port)]
+    if src == dst:
+        source = []
+        service = 8501
     result = subprocess.run(  # nosec B603
         # Fixed client and arguments, with validated IP addresses, port and timestamps.
         [
@@ -131,14 +140,11 @@ def query(key):
             (instant - WINDOW).isoformat(),
             "--until",
             (instant + WINDOW).isoformat(),
-            "--from-ip",
-            src,
+            *source,
             "--to-ip",
             dst,
-            "--from-port",
-            str(port),
             "--to-port",
-            "8081",
+            str(service),
             "--output",
             "json",
         ],
@@ -156,7 +162,11 @@ def filter_alerts(alerts, lookup=query):
     """Preserve all alerts outside the exact confirmed exception."""
     forwarded = []
     for alert in alerts:
-        if longhorn.confirmed(alert):
+        try:
+            confirmed = longhorn.confirmed(alert, flows=observe)
+        except subprocess.SubprocessError:
+            confirmed = False
+        if confirmed:
             print("confirmed Longhorn mount probe; retained in Falco/Loki", flush=True)
             continue
         try:

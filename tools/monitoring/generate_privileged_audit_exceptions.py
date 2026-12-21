@@ -2,6 +2,7 @@
 """Render observation-only admission annotations for reviewed controller Pods."""
 
 import json
+import re
 from pathlib import Path
 import yaml
 
@@ -71,7 +72,19 @@ def guards(path, expected, fields):
     return terms
 
 
-def container_terms(spec):
+def image_check(image, builder):
+    """Allow numeric patch releases only on the reviewed builder image lines."""
+    if not builder:
+        return f"c.image == {literal(image)}"
+    match = re.fullmatch(r"([^:]+:v?[0-9]+[.][0-9]+[.])[0-9]+(-musl)?", image)
+    if not match:
+        raise ValueError(f"Unexpected builder image format: {image}")
+    prefix, flavor = match.groups()
+    pattern = "^" + prefix.replace(".", "[.]") + "(0|[1-9][0-9]*)" + (flavor or "") + "$"
+    return f"c.image.matches({literal(pattern)})"
+
+
+def container_terms(spec, builder):
     """Constrain exact container sets, security fields and permitted volume mounts."""
     terms = []
     for section in ["containers", "initContainers"]:
@@ -80,7 +93,7 @@ def container_terms(spec):
         for c in containers:
             checks = [
                 f"c.name == {literal(c['name'])}",
-                f"c.image == {literal(c['image'])}",
+                image_check(c["image"], builder),
             ]
             checks += guards("c.?securityContext", c.get("securityContext", {}), SC_FIELDS)
             mounts = c.get("volumeMounts", [])
@@ -201,7 +214,7 @@ def profile_expression(entry):
     if "appArmorProfile" in pod_security:
         fields = fields + ["appArmorProfile.type", "appArmorProfile.localhostProfile"]
     terms += guards("object.spec.?securityContext", pod_security, fields)
-    terms += container_terms(spec)
+    terms += container_terms(spec, entry["id"] == "podman-builder")
     hostpaths = spec.get("volumes", [])
     terms.append(
         f"object.spec.?volumes.orValue([]).filter(v, has(v.hostPath)).size() == {len(hostpaths)}"

@@ -861,7 +861,7 @@ spec:
 
       (object.spec.?containers.orValue([]).size() == 1) &&
 
-      (object.spec.?containers.orValue([]).exists(c, c.name == "build" && c.image == "quay.io/podman/stable:v6.2.0"
+      (object.spec.?containers.orValue([]).exists(c, c.name == "build" && c.image.matches("^quay[.]io/podman/stable:v6[.]2[.](0|[1-9][0-9]*)$")
       && c.?securityContext.?privileged.orValue(false) == true && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
       == null && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == false && c.?securityContext.?runAsNonRoot.orValue(null)
       == null && c.?securityContext.?runAsUser.orValue(null) == null && c.?securityContext.?runAsGroup.orValue(null)
@@ -888,7 +888,7 @@ spec:
 
       (object.spec.?initContainers.orValue([]).size() == 3) &&
 
-      (object.spec.?initContainers.orValue([]).exists(c, c.name == "checkout" && c.image == "registry.k8s.io/git-sync/git-sync:v4.8.1"
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "checkout" && c.image.matches("^registry[.]k8s[.]io/git-sync/git-sync:v4[.]8[.](0|[1-9][0-9]*)$")
       && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
       == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true && c.?securityContext.?runAsNonRoot.orValue(null)
       == null && c.?securityContext.?runAsUser.orValue(null) == 0 && c.?securityContext.?runAsGroup.orValue(null)
@@ -905,7 +905,7 @@ spec:
       m.name == "git-tmp" && m.mountPath == "/tmp" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
       == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
 
-      (object.spec.?initContainers.orValue([]).exists(c, c.name == "copy-busybox" && c.image == "harbor.andreybondarenko.com/dockerhub/library/busybox:1.38.0-musl"
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "copy-busybox" && c.image.matches("^harbor[.]andreybondarenko[.]com/dockerhub/library/busybox:1[.]38[.](0|[1-9][0-9]*)-musl$")
       && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
       == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true && c.?securityContext.?runAsNonRoot.orValue(null)
       == null && c.?securityContext.?runAsUser.orValue(null) == 0 && c.?securityContext.?runAsGroup.orValue(null)
@@ -920,7 +920,7 @@ spec:
       m.name == "signing-tools" && m.mountPath == "/tools" && m.?readOnly.orValue(false) == false && m.?subPath.orValue("")
       == "" && m.?subPathExpr.orValue("") == "" && m.?mountPropagation.orValue("None") == "None"))) &&
 
-      (object.spec.?initContainers.orValue([]).exists(c, c.name == "copy-cosign" && c.image == "harbor.andreybondarenko.com/github/sigstore/cosign/cosign:v3.1.6"
+      (object.spec.?initContainers.orValue([]).exists(c, c.name == "copy-cosign" && c.image.matches("^harbor[.]andreybondarenko[.]com/github/sigstore/cosign/cosign:v3[.]1[.](0|[1-9][0-9]*)$")
       && c.?securityContext.?privileged.orValue(false) == false && c.?securityContext.?allowPrivilegeEscalation.orValue(null)
       == false && c.?securityContext.?readOnlyRootFilesystem.orValue(false) == true && c.?securityContext.?runAsNonRoot.orValue(null)
       == null && c.?securityContext.?runAsUser.orValue(null) == 0 && c.?securityContext.?runAsGroup.orValue(null)

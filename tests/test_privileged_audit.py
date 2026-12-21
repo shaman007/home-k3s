@@ -312,6 +312,31 @@ class PrivilegedAuditCELTests(unittest.TestCase):
             unnamed=True,
         )
 
+    def test_builder_images(self):
+        """Check the deployed template and reject lookalikes and unreviewed lines."""
+        entry = next(e for e in ENTRIES if e["id"] == "podman-builder")
+        cron = yaml.safe_load((ROOT / "image-builder/cron-job-podman-builder.yaml").read_text())
+        template = cron["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+        resources, expected = [], {}
+        for case, image in {
+            "current": None,
+            "patch": "quay.io/podman/stable:v6.2.123",
+            "minor": "quay.io/podman/stable:v6.3.0",
+            "registry": "quayXio/podman/stable:v6.2.1",
+            "suffix": "quay.io/podman/stable:v6.2.1-dev",
+            "init": None,
+        }.items():
+            resource = pod(entry, case)
+            resource["spec"] = copy.deepcopy(template)
+            resource["spec"].setdefault("serviceAccountName", "default")
+            if image:
+                resource["spec"]["containers"][0]["image"] = image
+            if case == "init":
+                resource["spec"]["initContainers"][0]["image"] = "other:latest"
+            resources.append(resource)
+            expected[resource["metadata"]["name"]] = "pass" if case in ("current", "patch") else "fail"
+        self.evaluate(resources, entry["createActor"], expected)
+
     def check_metadata_update(self, profile):
         """Verify metadata updates pass while specification changes remain visible."""
         entry = next(e for e in ENTRIES if e["id"] == profile)

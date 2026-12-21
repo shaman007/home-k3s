@@ -271,7 +271,8 @@ evaluation errors fail open for detection: they do not suppress the alert.
 The `podman-builder` profile permits only the `job-controller` actor in
 `image-builder`, scheduled Job names matching `podman-builder-[0-9]+`, consistent
 Job owner/name/UID labels and Pod name, the reviewed app label, default
-ServiceAccount without an API token, pinned images and exact security/mount
+ServiceAccount without an API token, exact image repositories, major/minor
+versions and tag flavors (only numeric patch versions may vary), and exact security/mount
 shape (one build container and three init containers, no host paths). Job UIDs
 change each run, so this profile checks owner/label consistency instead of a
 fixed UID. Admission does not resolve the Job's parent CronJob; the controller
