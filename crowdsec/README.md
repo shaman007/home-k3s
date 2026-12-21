@@ -1,13 +1,14 @@
 # Rootless CrowdSec
 
-## Image rollback on 2026-12-14
+## Image rollback on 2026-12-21
 
-Build `2026-12-14-024304` failed at `ln -s /etc/crowdsec_data /etc/crowdsec`
+Builds `2026-12-14-024304` and `2026-12-21-023001` share a digest and failed
+at `ln -s /etc/crowdsec_data /etc/crowdsec`
 with permission denied. Keep all four roles on `2026-12-07-022908` until a
 replacement passes the chart startup path as UID 1000 with a populated config
 volume. Verify agent registration, authenticated LAPI requests and both metrics
-endpoints before merging image updates. Renovate still proposes updates for
-manual review. Keep the existing rootless database and PVCs.
+endpoints before re-enabling Renovate for the image. Keep the existing rootless
+database and PVCs.
 
 ## Original migration
 
