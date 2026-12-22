@@ -1,26 +1,31 @@
 # Encrypted GPU node storage
 
-The ST24000VE002 (WWN 5000c50113fa0707) on talos-d4h-k5m has one GPT
-partition, LUKS2 mapping storage-0707 and a single-device Btrfs filesystem.
-The existing XFS disk (5000c500facac61c) remains at /var/mnt/storage.
-The two disks remain independent. Plex, Immich Server, SeaweedFS and
-backup-rsync use directories under /var/mnt/storage-new/pool/data.
-Their container paths are unchanged. Keep the old XFS PVs and claims
-(plex/plex-lib and immich/immich-library-hdd) bound and unused. They
-are a point-in-time fallback. After writes resume, switching back requires
-reconciling changes first. Never rerun the original XFS-to-Btrfs migration
-against the live pool.
+On talos-d4h-k5m the two 24 TB HDDs share Btrfs filesystem
+`78ac8ecb-0874-4476-a89e-ea3482b90281`. Each GPT partition has an independent
+LUKS2 key. The mount service pins WWN, PARTUUID, LUKS UUID and Btrfs device ID.
+
+| ID | Model | WWN | Mapping |
+| --- | --- | --- | --- |
+| 1 | ST24000VE002 | 5000c50113fa0707 | storage-0707 |
+| 2 | ST24000NM002H | 5000c500facac61c | storage-c61c |
+
+Data uses single. Metadata and system blocks use RAID1. A disk failure can
+lose data and prevent the entire filesystem from mounting. Maintain independent
+backups. Existing data was left in place during the metadata conversion.
+The second disk was reformatted without a full overwrite of old plaintext
+sectors. Never write directly to either member to erase free space.
+
+Plex, Immich Server, SeaweedFS and backup-rsync use directories under
+`/var/mnt/storage-new/pool/data`. Container paths are unchanged. The old
+XFS filesystem and Talos ExistingVolumeConfig named storage are retired.
+Do not restore them or use the legacy bound claims plex/plex-lib and
+immich/immich-library-hdd. They no longer point to recoverable data.
 
 Plex uses the static local PV `local-storage-btrfs` and PVC
 `plex/plex-lib-btrfs` because its namespace enforces baseline Pod Security.
 The claim requests a 10 GiB minimum for a pre-bound 15 TiB local PV. This
 does not enforce a directory quota. The other three consumers use hostPath
 directories with type Directory. All four depend on the GPU node.
-
-Before resuming Argo CD reconciliation after a manual cutover, check the
-published revision for the new mounts and PV/PVC. Remove the temporary
-`argocd.argoproj.io/skip-reconcile` annotation from the four applications
-only once those changes are in main. Verify the running mounts again.
 
 ## Startup
 
@@ -31,10 +36,13 @@ Only trusted operators may modify this workload, its ConfigMap or its namespace.
 Keep DNS, the image registry, OpenBao and their dependencies off this pool.
 
 After a cold start the service waits for OpenBao to be unsealed. It uses a
-projected service account token and a dedicated role to read the passphrase
-from kv/hdd-storage/5000c50113fa0707. It retries failures every 15 seconds.
+projected service account token and a dedicated role with read access to
+the two exact paths under `kv/hdd-storage/<WWN>`. Both mappings and matching
+superblocks are required for mounting. Pass the second device with the Btrfs
+device mount option so it is visible even before another udev scan. The
+service retries failures every 15 seconds and never mounts degraded.
 An already open mapping does not require OpenBao. Stopping the DaemonSet
-does not close the disk. Stop consumers before any manual unmount.
+does not close the mappings. Stop consumers before any manual unmount.
 
 ## Gate consumers on the mounted filesystem
 
@@ -70,15 +78,18 @@ kubectl -n hdd-storage logs ds/mount-hdd --tail=10
 talosctl -n 192.168.30.242 mounts | grep /var/mnt/storage
 ```
 
-Never bypass a UUID mismatch by formatting. Before adding a second device,
-extend the unlock service and its single-device check for both identities
-and test cold startup with both mappings. Keep the old XFS intact until
-the migration and recovery checks are complete.
+Check that both devices are present, there are no I/O errors, and only the
+expected profiles are active. Never format a device to resolve an identity
+mismatch. Check OpenBao, the device links and both LUKS headers first.
+
+```sh
+kubectl exec -n hdd-storage ds/mount-hdd -- sh -c 'ls /sys/fs/btrfs/*/devices; cat /sys/fs/btrfs/*/devinfo/*/error_stats'
+```
 
 ## Recovery and reconciliation
 
 Encrypted recovery files key.age and header.age are under
-`~/.local/state/openbao-recovery/hdd-5000c50113fa0707/` on the operator
+`~/.local/state/openbao-recovery/hdd-<WWN>/` on the operator
 desktop. Keep an offline copy and a separately protected age identity.
 Never print the key. Restore the header only for the matching disk and
 only after diagnosing header damage. These files do not back up user data.
@@ -92,4 +103,4 @@ terraform/openbao. Import missing entries with these addresses and IDs.
 | vault_policy.hdd_storage | hdd-storage |
 | vault_kubernetes_auth_backend_role.hdd_storage | auth/kubernetes/role/hdd-storage |
 
-Keep the passphrase outside state. Review the plan before any changes.
+Keep both passphrases outside state. Review the plan before any changes.
