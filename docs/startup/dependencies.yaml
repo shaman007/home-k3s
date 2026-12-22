@@ -517,7 +517,7 @@ nodes:
     - mail/deployment-postfix.yaml
   seaweedfs-local-state:
     phase: 1
-    ready: Pinned node talos-d4h-k5m and its hostPath /var/mnt/storage/k8s/seaweedfs storage available; recover S3 identity config independently
+    ready: Pinned node talos-d4h-k5m and its hostPath /var/mnt/storage-new/pool/data/k8s/seaweedfs storage available; recover S3 identity config independently
       if lost. No automatic ESO edge established.
     sources:
     - seaweedfs/deployment-seaweedfs-s3.yaml

@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: local-storage-btrfs
+  labels:
+    app: plex
+    storage-role: plex-media-btrfs
+    app.kubernetes.io/name: plex
+    app.kubernetes.io/instance: plex
+    app.kubernetes.io/version: "1.43.0"
+    app.kubernetes.io/managed-by: argoCD
+spec:
+  claimRef:
+    namespace: plex
+    name: plex-lib-btrfs
+  capacity:
+    storage: 15Ti
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  local:
+    path: /var/mnt/storage-new/pool/data/k8s/plex
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - talos-d4h-k5m

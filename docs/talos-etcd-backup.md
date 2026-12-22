@@ -89,7 +89,7 @@ script updates admin/anonymous identities without deleting the backup identity.
 
 ## Storage and disaster-recovery limits
 
-SeaweedFS data lives at `/var/mnt/storage/k8s/seaweedfs` on `talos-d4h-k5m`,
+SeaweedFS data lives at `/var/mnt/storage-new/pool/data/k8s/seaweedfs` on `talos-d4h-k5m`,
 on the same disk as Plex videos. Loss of that disk loses the local bucket copy.
 Snapshots contain Kubernetes API state, including Secrets; they do not contain
 PVC contents, hostPath data, Talos machine configuration, or recovery keys.

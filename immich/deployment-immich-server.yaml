@@ -210,11 +210,12 @@ spec:
               nvidia.com/gpu: 1
       volumes:
         - name: library
-          persistentVolumeClaim:
-            claimName: immich-library-hdd
+          hostPath:
+            path: /var/mnt/storage-new/pool/data/k8s/immich
+            type: Directory
         - name: stash-data
           hostPath:
-            path: /var/mnt/storage/k8s/stash-data
+            path: /var/mnt/storage-new/pool/data/k8s/stash-data
             type: Directory
         - name: server-cache
           emptyDir: {}

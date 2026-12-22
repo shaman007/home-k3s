@@ -459,7 +459,7 @@ spec:
       volumes:
         - name: data
           hostPath:
-            path: /var/mnt/storage/k8s/seaweedfs
+            path: /var/mnt/storage-new/pool/data/k8s/seaweedfs
             type: Directory
         - name: nvme
           hostPath:

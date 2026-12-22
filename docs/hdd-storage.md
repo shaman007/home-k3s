@@ -3,7 +3,24 @@
 The ST24000VE002 (WWN 5000c50113fa0707) on talos-d4h-k5m has one GPT
 partition, LUKS2 mapping storage-0707 and a single-device Btrfs filesystem.
 The existing XFS disk (5000c500facac61c) remains at /var/mnt/storage.
-No application has switched over. The two disks are still independent.
+The two disks remain independent. Plex, Immich Server, SeaweedFS and
+backup-rsync use directories under /var/mnt/storage-new/pool/data.
+Their container paths are unchanged. Keep the old XFS PVs and claims
+(plex/plex-lib and immich/immich-library-hdd) bound and unused. They
+are a point-in-time fallback. After writes resume, switching back requires
+reconciling changes first. Never rerun the original XFS-to-Btrfs migration
+against the live pool.
+
+Plex uses the static local PV `local-storage-btrfs` and PVC
+`plex/plex-lib-btrfs` because its namespace enforces baseline Pod Security.
+The claim requests a 10 GiB minimum for a pre-bound 15 TiB local PV. This
+does not enforce a directory quota. The other three consumers use hostPath
+directories with type Directory. All four depend on the GPU node.
+
+Before resuming Argo CD reconciliation after a manual cutover, check the
+published revision for the new mounts and PV/PVC. Remove the temporary
+`argocd.argoproj.io/skip-reconcile` annotation from the four applications
+only once those changes are in main. Verify the running mounts again.
 
 ## Startup
 
@@ -19,9 +36,9 @@ from kv/hdd-storage/5000c50113fa0707. It retries failures every 15 seconds.
 An already open mapping does not require OpenBao. Stopping the DaemonSet
 does not close the disk. Stop consumers before any manual unmount.
 
-## Gate every consumer at cutover
+## Gate consumers on the mounted filesystem
 
-Use this Pod spec fragment for the migration target. Give each application
+Use this Pod spec pattern for storage consumers. Give each application
 only its own pre-created directory inside data. Use read-only mounts where
 possible. The data subvolume exists only on the mounted filesystem.
 

@@ -4,7 +4,7 @@ Argo CD manages one Recreate replica on `talos-d4h-k5m`. Both paths are local to
 
 | Host path | Active files |
 | --- | --- |
-| HDD `/var/mnt/storage/k8s/seaweedfs` | Volume payloads, .vif, volume directory UUID and stamp |
+| HDD `/var/mnt/storage-new/pool/data/k8s/seaweedfs` | Volume payloads, .vif, volume directory UUID and stamp |
 | NVMe `/var/lib/seaweedfs/live` | Master m9333, master directory and all eight filerldb2 shards |
 | NVMe `/var/lib/seaweedfs/live/idx` | Volume .idx and derived .sdx files |
 

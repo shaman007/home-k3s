@@ -85,19 +85,19 @@ spec:
       volumes:
         - name: plex
           hostPath:
-            path: /var/mnt/storage/k8s/plex
+            path: /var/mnt/storage-new/pool/data/k8s/plex
             type: Directory
         - name: pictures
           hostPath:
-            path: /var/mnt/storage/Pictures
+            path: /var/mnt/storage-new/pool/data/Pictures
             type: Directory
         - name: stash-data
           hostPath:
-            path: /var/mnt/storage/k8s/stash-data
+            path: /var/mnt/storage-new/pool/data/k8s/stash-data
             type: Directory
         - name: immich
           hostPath:
-            path: /var/mnt/storage/k8s/immich
+            path: /var/mnt/storage-new/pool/data/k8s/immich
             type: Directory
         - name: authorized-keys
           configMap:

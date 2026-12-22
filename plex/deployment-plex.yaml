@@ -122,7 +122,7 @@ spec:
             claimName: plex-conf-lh3
         - name: plex-lib
           persistentVolumeClaim:
-            claimName: plex-lib
+            claimName: plex-lib-btrfs
         - name: plex-custom-init
           configMap:
             name: plex-custom-init

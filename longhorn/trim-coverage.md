@@ -40,8 +40,8 @@ and protect the Argo includes and new-volume StorageClass default as well as
 coverage and repair behavior.
 
 Longhorn filesystem trim does not cover raw block PVCs or local-path storage.
-The live `plex/plex-lib` and `immich/immich-library-hdd` PVCs use local-path
-on `/dev/sda1`, mounted at
+The retained `plex/plex-lib` and `immich/immich-library-hdd` PVCs use local-path
+on the old XFS disk (WWN 5000c500facac61c), mounted at
 `/var/mnt/storage` on `talos-d4h-k5m`. Read-only inspection on 2026-11-06 found
 model `ST24000NM002H-3K`, rotational flag `1`, and both `discard_max_bytes` and
 `discard_max_hw_bytes` equal to `0`. This device does not support discard, so a
@@ -50,6 +50,11 @@ host fstrim job cannot provide trim coverage. The user approved recording
 These exact PVCs and their current `local-storage` and `immich-library-hdd` PV
 bindings are declared in `PVC_TRIM_UNSUPPORTED` in the platform health report. No host configuration is changed.
 See the [Linux block queue documentation](https://www.kernel.org/doc/html/latest/block/queue-sysfs.html).
+
+After the [Btrfs cutover](../docs/hdd-storage.md), Plex uses
+`plex/plex-lib-btrfs` bound to `local-storage-btrfs` on WWN 5000c50113fa0707.
+The device reports `discard_max_hw_bytes=0`. The old exceptions do not cover
+this new binding. Immich uses a direct hostPath for its library.
 
 Repository validation does not deploy this change. After authorized GitOps
 publication/reconciliation, verify the guard completes, the coverage report passes

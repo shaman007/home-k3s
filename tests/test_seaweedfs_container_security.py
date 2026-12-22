@@ -87,7 +87,7 @@ class SeaweedFSContainerSecurityTest(unittest.TestCase):
         self.assertEqual((1, "Recreate"), (spec["replicas"], spec["strategy"]["type"]))
         volumes = {v["name"]: v.get("hostPath") for v in self.pod_spec["volumes"]}
         self.assertEqual(
-            {"path": "/var/mnt/storage/k8s/seaweedfs", "type": "Directory"},
+            {"path": "/var/mnt/storage-new/pool/data/k8s/seaweedfs", "type": "Directory"},
             volumes["data"],
         )
         self.assertEqual("/var/lib/seaweedfs", volumes["nvme"]["path"])
