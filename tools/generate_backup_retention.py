@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Keep the immutable reference intact so Renovate can update the pinned digest.
 # pylint: disable-next=line-too-long
-AWS_CLI_IMAGE = 'harbor.andreybondarenko.com/dockerhub/amazon/aws-cli@sha256:ac9e777bb646806860458cb4f10d89301e3208f3c0e8d44dc20fc47af12d0835'
+AWS_CLI_IMAGE = 'harbor.andreybondarenko.com/dockerhub/amazon/aws-cli@sha256:fb403a66a6ff9d8b166a20c18e6904b04aa25fcf8f27ce748752dcffece394f7'
 
 
 def cron(namespace, name, image, command, config, schedule, token=False):
