@@ -23,6 +23,9 @@ spec:
             insecure: true
             timeout: 10
         core:
+          extraEnvVars:
+            - name: REGISTRY_HTTP_CLIENT_TIMEOUT
+              value: "120"
           priorityClassName: homelab-essential
           resources:
             requests:

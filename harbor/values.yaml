@@ -9,6 +9,9 @@ trace:
     insecure: true
     timeout: 10
 core:
+  extraEnvVars:
+    - name: REGISTRY_HTTP_CLIENT_TIMEOUT
+      value: "120"
   resources:
     requests:
       memory: 384Mi
