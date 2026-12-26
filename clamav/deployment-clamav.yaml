@@ -119,7 +119,7 @@ spec:
             limits:
               memory: "1536Mi"
         - name: exporter
-          image: harbor.andreybondarenko.com/github/sergeymakinen/clamav_exporter:v2.1.16
+          image: harbor.andreybondarenko.com/github/sergeymakinen/clamav_exporter:v2.1.17
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9906
