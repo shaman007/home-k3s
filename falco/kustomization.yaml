@@ -10,3 +10,5 @@ configMapGenerator:
   files:
   - relay.py=enricher/relay.py
   - longhorn.py=enricher/longhorn.py
+  - evidence.py=enricher/evidence.py
+  - frr.py=enricher/frr.py

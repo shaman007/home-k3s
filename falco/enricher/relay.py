@@ -1,4 +1,4 @@
-"""Forward alerts unless a reviewed Argo or Longhorn event is confirmed."""
+"""Forward alerts unless a reviewed Argo, FRR or Longhorn event is confirmed."""
 
 import datetime as dt
 import ipaddress
@@ -10,8 +10,10 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 if __package__:
-    from falco.enricher import longhorn
+    from falco.enricher import frr, longhorn
 else:
+    import frr
+
     import longhorn
 
 RULE = "Redirect STDOUT/STDIN to Network Connection in Container"
@@ -154,7 +156,7 @@ def observe(src, port, dst, service, instant):
         text=True,
     )
     if result.stderr.strip():
-        return []
+        raise ValueError("incomplete Hubble response")
     return [json.loads(line) for line in result.stdout.splitlines()]
 
 
@@ -170,6 +172,11 @@ def filter_alerts(alerts, lookup=query):
             print("confirmed Longhorn mount probe; retained in Falco/Loki", flush=True)
             continue
         try:
+            if frr.confirmed(alert, flows=observe):
+                print(
+                    "confirmed FRR metrics scrape; retained in Falco/Loki", flush=True
+                )
+                continue
             key = candidate(alert)
             if key and confirms(lookup(key), key):
                 print(

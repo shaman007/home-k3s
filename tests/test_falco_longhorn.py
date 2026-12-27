@@ -2,7 +2,7 @@
 
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import yaml
 
@@ -191,9 +191,11 @@ class LonghornAlerts(unittest.TestCase):
                     }
                 },
                 "source": manager if server or local else im,
-                "destination": im
-                if server or local
-                else {**im, "pod_name": "instance-manager-" + "c" * 32},
+                "destination": (
+                    im
+                    if server or local
+                    else {**im, "pod_name": "instance-manager-" + "c" * 32}
+                ),
             }
 
             def verify(alert=alert, rows=rows, flow=flow):
@@ -201,6 +203,21 @@ class LonghornAlerts(unittest.TestCase):
                     alert, lambda *_: rows, lambda _: None, lambda *_: [{"flow": flow}]
                 )
 
+            if server and not local:
+                for first, expected, calls in [
+                    ([], True, 2),
+                    ([{"lost_events": {}}], False, 1),
+                    ([{"flow": dict(flow, verdict="DROPPED")}], False, 1),
+                ]:
+                    delayed = Mock(side_effect=[first, [{"flow": flow}]])
+                    result = lh.confirmed(
+                        alert, Mock(return_value=rows), lambda _: None, delayed
+                    )
+                    self.assertEqual(result, expected)
+                    self.assertEqual(delayed.call_count, calls)
+                    self.assertEqual(
+                        delayed.call_args_list[0], delayed.call_args_list[-1]
+                    )
             self.assertFalse(check(alert, rows))
             self.assertTrue(verify())
             flow["verdict"] = "DROPPED"
@@ -213,7 +230,9 @@ class LonghornAlerts(unittest.TestCase):
                 self.assertFalse(verify())
             with patch.dict(flow["l4"]["TCP"], destination_port=4444):
                 self.assertFalse(verify())
-            with patch.dict(f, **{"fd.sport": 4444, "fd.name": f"{src}:33000->{dst}:4444"}):
+            with patch.dict(
+                f, **{"fd.sport": 4444, "fd.name": f"{src}:33000->{dst}:4444"}
+            ):
                 self.assertFalse(verify())
             f["fd.name"] = f"{src}:33000->203.0.113.1:{port}"
             self.assertFalse(verify())
@@ -230,7 +249,8 @@ class LonghornAlerts(unittest.TestCase):
             self.assertFalse(
                 check(
                     alert,
-                    rows + [record("close", -1000, True, **{"evt.rawarg.fd": shape[0]})],
+                    rows
+                    + [record("close", -1000, True, **{"evt.rawarg.fd": shape[0]})],
                 )
             )
 

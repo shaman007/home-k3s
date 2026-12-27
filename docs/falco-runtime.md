@@ -126,7 +126,7 @@ after the Warning and exited normally about 17 ms later. Only the exact
 `192.168.30.209 -> 192.168.30.209:9141` pair was added for that verified shape;
 the common pre-exec and all other FRR constraints remain mandatory.
 
-Only the three reviewed FRR node pairs qualify. A different port, address,
+Only the three reviewed FRR node pairs qualify for the Falco macro. A different port, address,
 image, UID, stream or process stays alertable. The backup SSH and Longhorn
 exceptions remain separate.
 
@@ -136,6 +136,20 @@ exec/exit context scoped to the FRR image/Pod/namespace and process names
 `frr-metrics` or `vtysh`; do not discard this context before checking real
 post-deployment events. Unexpected connections still hit the original Warning
 rule before either diagnostic rule.
+
+### Prometheus scraping FRR on w386
+
+The relay can suppress only the notification for a separate, local scrape.
+The Warning remains in Loki. Require the exact message and timestamp, the
+same FRR image, tag, UID and pre-exec constraints, and exactly six records
+from one child in one container on w386. The child must clone, duplicate
+11 to stdin and 13 to stdout and stderr, execute `/usr/bin/vtysh` within
+2 ms and exit within 30 ms. The two output descriptors must have empty names.
+
+Require a forwarded Hubble TO_STACK request from the monitoring namespace,
+Deployment `prometheus-deployment`, app and service account `prometheus-server`,
+to the local host identity on w386 at 192.168.30.209:9141. Match the exact
+TCP tuple within two seconds. A Pod address alone never qualifies.
 
 Validation distinguishes native compilation, boundary contracts and runtime
 verification. Native Falco validates supported fields/operators. Unit boundary
@@ -351,8 +365,11 @@ of kernel state.
   ownership of that address through concurrent manager traffic to 8501.
   This confirms address ownership only. The full probe trace is still required.
 
-After 350 ms query Loki for the container from 5 ms before to 31 ms after
-the event. Keep Sidekick expiry at 900 seconds. Missing or truncated data,
+After 750 ms query Loki for the container from 5 ms before to 31 ms after
+the event. For manager requests on 8501 and local Prometheus scrapes on
+9141, retry an empty Hubble response once after 500 ms with the identical
+tuple and event window. Never retry conflicting observations or errors.
+Keep Sidekick expiry at 900 seconds. Missing or truncated data,
 unknown identities, timeouts and unreviewed peers must forward. After
 publication compare Loki Warnings and Notice events with the relay's
 confirmed-probe messages and all Alertmanager replicas. Verify that new

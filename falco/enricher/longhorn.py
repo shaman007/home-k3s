@@ -2,20 +2,19 @@
 
 import datetime as dt
 import ipaddress
-import json
 import re
 import time
-from http.client import HTTPException
-from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, build_opener
 
-RULE = "Redirect STDOUT/STDIN to Network Connection in Container"
+if __package__:
+    from falco.enricher import evidence
+else:
+    import evidence
+
+RULE = evidence.RULE
 NOTICE = "Longhorn instance-manager descriptor lifecycle"
 POD = re.compile(r"instance-manager-[a-f0-9]{32}")
 IMAGE = "docker.io/longhornio/longhorn-instance-manager"
 MANAGER = "/usr/local/bin/longhorn-instance-manager"
-LOKI = "http://loki-gateway.loki.svc.cluster.local/loki/api/v1/query_range"
-LIMIT = 128
 IDENTITY = {
     "source": "falco",
     "eventsource": "syscall",
@@ -32,38 +31,6 @@ IDENTITY = {
 
 # Only match a path in Falco telemetry. Never open it.
 PROBE_FILE = re.compile(r"/tmp/kubelet-detect-safe-umount[0-9]+")  # nosec B108
-
-
-class NoRedirect(HTTPRedirectHandler):
-    """Keep the request on the configured gateway."""
-
-    def redirect_request(self, *_args, **_kwargs):
-        return None
-
-
-def lookup(cid, instant):
-    """Fetch one bounded window for one validated container, with no redirects."""
-    if not re.fullmatch("[a-f0-9]{12}", cid):
-        return []
-    query = f'{{job="falco",rule=~"{NOTICE}|{RULE}"}} |= "{cid}"'
-    params = urlencode(
-        {
-            "query": query,
-            "start": instant - 5_000_000,
-            "end": instant + 31_000_000,
-            "limit": LIMIT,
-        }
-    )
-    with build_opener(NoRedirect).open(f"{LOKI}?{params}", timeout=1) as response:
-        payload = json.loads(response.read(512 * 1024))
-    if payload["status"] != "success" or payload.get("warnings"):
-        return []
-    rows = [
-        json.loads(line)
-        for stream in payload["data"]["result"]
-        for _, line in stream["values"]
-    ]
-    return rows if len(rows) < LIMIT else []
 
 
 def endpoint(peer, manager=False):
@@ -280,6 +247,11 @@ def confirms(rows, labels, description, instant, flows):
     )
 
 
+def lookup(cid, instant):
+    """Fetch only this workload's lifecycle and redirect records."""
+    return evidence.lookup(cid, instant, NOTICE)
+
+
 def confirmed(alert, query=lookup, pause=time.sleep, flows=lambda *_: ()):
     """Any missing, late or malformed evidence leaves the alert visible."""
     try:
@@ -291,31 +263,6 @@ def confirmed(alert, query=lookup, pause=time.sleep, flows=lambda *_: ()):
             return False
         if not POD.fullmatch(labels["k8s_pod_name"]) or not labels["hostname"]:
             return False
-        cid = labels["container_id"]
-        if not re.fullmatch("[a-f0-9]{12}", cid):
-            return False
-        description = alert["annotations"]["description"]
-        # Sidekick retains nanoseconds in the text but truncates endsAt to milliseconds.
-        event = dt.datetime.fromisoformat(alert["endsAt"]) - dt.timedelta(seconds=900)
-        if (
-            event.utcoffset() != dt.timedelta(0)
-            or event.time().isoformat(timespec="milliseconds") != description[:12]
-        ):
-            return False
-        if not re.match(r"^\d\d:\d\d:\d\d\.\d{9}: Warning ", description):
-            return False
-        instant = int(event.timestamp()) * 1_000_000_000 + int(description[9:18])
-        pause(0.35)  # Allow the exit and Sidekick's separate Loki delivery to finish.
-        return confirms(query(cid, instant), labels, description, instant, flows)
-    except (
-        HTTPException,
-        IndexError,
-        OSError,
-        AttributeError,
-        KeyError,
-        TypeError,
-        ValueError,
-        OverflowError,
-        RecursionError,
-    ):
+        return evidence.confirm(alert, confirms, flows, query, pause)
+    except (KeyError, TypeError, AttributeError):
         return False
