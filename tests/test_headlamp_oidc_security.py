@@ -1,5 +1,6 @@
 """Verify Headlamp OIDC authentication and the scope of its Kubernetes access."""
 
+import hashlib
 from pathlib import Path
 import unittest
 
@@ -16,6 +17,32 @@ def documents(path: Path):
 
 class HeadlampOidcSecurityTest(unittest.TestCase):
     """Check OIDC secrets, restricted runtime, and absence of long-lived admin credentials."""
+    def test_watch_route_keeps_private_ingress_guards(self):
+        """Keep the latency exception tied to the reviewed route and ingress guards."""
+        ingress = documents(ROOT / "headlamp/ingress-headlamp-letsencrypt.yaml")[0]
+        watch = documents(ROOT / "headlamp/ingress-route-k8s-watch.yaml")[0]
+        spec = watch["spec"]
+        self.assertEqual(spec["ingressClassName"], ingress["spec"]["ingressClassName"])
+        self.assertEqual(spec["entryPoints"], ["websecure"])
+        self.assertEqual(spec["tls"]["secretName"], ingress["spec"]["tls"][0]["secretName"])
+        route, = spec["routes"]
+        middlewares = ",".join(
+            f"headlamp-{item['name']}@kubernetescrd" for item in route["middlewares"]
+        )
+        self.assertEqual(
+            middlewares,
+            ingress["metadata"]["annotations"]["traefik.ingress.kubernetes.io/router.middlewares"],
+        )
+        self.assertEqual(route["services"], [{"kind": "Service", "name": "headlamp", "port": 80}])
+        self.assertIn('Query(`watch`, `1`)', route["match"])
+        # Traefik v3.8 CRD service names include the first ten bytes of the rule digest.
+        suffix = hashlib.sha256(route["match"].encode()).hexdigest()[:20]
+        name = f"{watch['metadata']['namespace']}-{watch['metadata']['name']}-{suffix}@kubernetescrd"
+        config = documents(ROOT / "metrics/kubernetes-prometheus/config-map-prometheus-server-conf.yaml")[0]
+        groups = yaml.safe_load(config["data"]["prometheus.rules"])["groups"]
+        latency, = (r for group in groups for r in group["rules"] if r.get("alert") == "TraefikHighLatency")
+        self.assertIn(f'service!="{name}"', latency["expr"])
+
     def test_headlamp_uses_oidc_secret(self):
         """Verify Headlamp uses OIDC secret."""
         deployment = documents(ROOT / "headlamp" / "deployment-headlamp.yaml")[0]

@@ -1,0 +1,30 @@
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: k8s-watch
+  namespace: headlamp
+spec:
+  ingressClassName: traefik-private
+  entryPoints:
+    - websecure
+  routes:
+    # Give verified Watch streams a distinct Traefik service label for latency alerts.
+    - kind: Rule
+      priority: 200
+      match: >-
+        Host(`headlamp.int.andreybondarenko.com`) &&
+        Method(`GET`) && HeaderRegexp(`Upgrade`, `(?i)^websocket$`) &&
+        Query(`watch`, `1`) &&
+        (Path(`/clusters/home-k8s/api/v1/pods`) ||
+        Path(`/clusters/home-k8s/api/v1/namespaces`) ||
+        Path(`/clusters/home-k8s/apis/apiextensions.k8s.io/v1/customresourcedefinitions`))
+      middlewares:
+        - name: local-network-only
+        - name: hsts
+      services:
+        - kind: Service
+          name: headlamp
+          port: 80
+  tls:
+    secretName: headlamp-letsencrypt-internal-tls

@@ -1397,6 +1397,35 @@ tests:
         description: 'Affected service: web; fraction of requests slower than five
           seconds: 0.2. Check application latency and long-lived requests; see runbook.'
         runbook_url: https://github.com/shaman007/home-k3s/blob/main/docs/monitoring-alerts.md#triage
+- name: Headlamp Watch only excludes the private Watch route
+  interval: 1m
+  input_series:
+  - series: traefik_service_request_duration_seconds_count{service="headlamp-headlamp-80@kubernetes",protocol="websocket",method="GET",code="0"}
+    values: 0+100x45
+  - series: traefik_service_request_duration_seconds_bucket{service="headlamp-headlamp-80@kubernetes",protocol="websocket",method="GET",code="0",le="5.0"}
+    values: 0+80x45
+  - series: traefik_service_request_duration_seconds_count{service="headlamp-k8s-watch-ce14abbcc38f147ae174@kubernetescrd",protocol="websocket",method="GET",code="0"}
+    values: 0+100x45
+  - series: traefik_service_request_duration_seconds_bucket{service="headlamp-k8s-watch-ce14abbcc38f147ae174@kubernetescrd",protocol="websocket",method="GET",code="0",le="5.0"}
+    values: 0+0x45
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: TraefikHighLatency
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: TraefikHighLatency
+    exp_alerts:
+    - exp_labels:
+        severity: mail
+        owner: homelab
+        priority: warning
+        service: headlamp-headlamp-80@kubernetes
+      exp_annotations:
+        summary: Over 10% of ingress requests exceed five seconds for thirty minutes
+          with at least 100 requests per ten minutes.
+        description: 'Affected service: headlamp-headlamp-80@kubernetes; fraction of requests slower than five
+          seconds: 0.2. Check application latency and long-lived requests; see runbook.'
+        runbook_url: https://github.com/shaman007/home-k3s/blob/main/docs/monitoring-alerts.md#triage
 - name: Loki sustained rate_limited
   interval: 1m
   input_series:

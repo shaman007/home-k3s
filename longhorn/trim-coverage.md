@@ -53,8 +53,9 @@ See the [Linux block queue documentation](https://www.kernel.org/doc/html/latest
 
 After the [Btrfs cutover](../docs/hdd-storage.md), Plex uses
 `plex/plex-lib-btrfs` bound to `local-storage-btrfs` on the two-HDD pool.
-The device reports `discard_max_hw_bytes=0`. The old exceptions do not cover
-this new binding. Immich uses a direct hostPath for its library.
+The device reports `discard_max_hw_bytes=0`. The report lists this exact
+`local-path` filesystem binding as an approved unsupported exception and excludes
+it from the trim coverage count. Immich uses a direct hostPath for its library.
 
 Repository validation does not deploy this change. After authorized GitOps
 publication/reconciliation, verify the guard completes, the coverage report passes

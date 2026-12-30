@@ -447,6 +447,7 @@ class TrimCoverageTest(unittest.TestCase):
             ("other", "plex-lib", "local-path", "local-storage", "Filesystem"),
             ("immich", "immich-library-hdd", "local-path", "replacement", "Filesystem"),
             ("plex", "plex-lib", "local-path", "new-disk", "Filesystem"),
+            ("plex", "plex-lib-btrfs", "local-path", "local-storage", "Filesystem"),
             ("plex", "plex-lib", "longhorn", "local-storage", "Filesystem"),
             ("plex", "plex-lib", "local-path", "local-storage", "Block"),
         ]:
@@ -461,13 +462,14 @@ class TrimCoverageTest(unittest.TestCase):
                 self.assertFalse(result["passed"])
                 self.assertEqual([name], [d["item"] for d in result["review_details"]])
 
-    def test_both_approved_hdd_exceptions_are_visible_and_scoped(self):
-        """Verify both approved HDD exceptions are visible and scoped."""
+    def test_approved_hdd_exceptions_are_visible_and_scoped(self):
+        """Verify approved HDD exceptions are visible and scoped."""
         pvcs = [
             {
                 "metadata": {"namespace": "plex", "name": "plex-lib"},
                 "spec": {"storageClassName": "local-path", "volumeName": "local-storage"},
             },
+            yaml.safe_load((ROOT / "plex/persistent-volume-claim-plex-lib-btrfs.yaml").read_text()),
             {
                 "metadata": {"namespace": "immich", "name": "immich-library-hdd"},
                 "spec": {"storageClassName": "local-path", "volumeName": "immich-library-hdd"},
@@ -477,12 +479,12 @@ class TrimCoverageTest(unittest.TestCase):
         result = self.check(pvcs=[self.pvc] + pvcs)
         self.assertTrue(result["passed"])
         self.assertIn("1/1 PVC(s)", result["summary"])
-        self.assertIn("2 explicitly approved unsupported", result["summary"])
+        self.assertIn("3 explicitly approved unsupported", result["summary"])
         self.assertEqual(
-            2, sum(d["value_name"] == "pvc_trim_unsupported" for d in result["details"])
+            3, sum(d["value_name"] == "pvc_trim_unsupported" for d in result["details"])
         )
         self.assertEqual(
-            {("plex", "plex-lib"), ("immich", "immich-library-hdd")},
+            {("plex", "plex-lib"), ("plex", "plex-lib-btrfs"), ("immich", "immich-library-hdd")},
             set(self.report["PVC_TRIM_UNSUPPORTED"]),
         )
 

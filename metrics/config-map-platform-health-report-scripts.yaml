@@ -280,7 +280,7 @@ data:
                      details, issues)
 
 
-    # Explicitly approved on 2026-11-06. Match the binding as well as PVC identity
+    # Match the binding as well as PVC identity
     # so migration to another disk or StorageClass requires a fresh review.
     PVC_TRIM_UNSUPPORTED = {
         ("immich", "immich-library-hdd"): {
@@ -292,6 +292,11 @@ data:
             "storageClassName": "local-path", "volumeName": "local-storage",
             "volumeMode": "Filesystem",
             "reason": "Approved exception: ST24000NM002H-3K on talos-d4h-k5m has discard_max_hw_bytes=0",
+        },
+        ("plex", "plex-lib-btrfs"): {
+            "storageClassName": "local-path", "volumeName": "local-storage-btrfs",
+            "volumeMode": "Filesystem",
+            "reason": "Approved exception: Plex Btrfs HDD pool has discard_max_hw_bytes=0",
         },
     }
 
