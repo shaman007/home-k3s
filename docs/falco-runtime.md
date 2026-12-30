@@ -366,9 +366,22 @@ of kernel state.
   This confirms address ownership only. The full probe trace is still required.
 
 After 750 ms query Loki for the container from 5 ms before to 31 ms after
-the event. For manager requests on 8501 and local Prometheus scrapes on
-9141, retry an empty Hubble response once after 500 ms with the identical
-tuple and event window. Never retry conflicting observations or errors.
+the event. For cross-Pod Longhorn requests on 8501 and 10000–11999,
+retry an empty Hubble response after 500 ms and then after another 850 ms.
+Skip a retry if its scheduled start would fall more than 2.5 seconds after
+correlation began. This bounds retry scheduling, not request completion.
+Reuse the original TCP tuple and ±2 second event window. Same-Pod checks
+remain single-shot. FRR on 9141 retains one retry after 500 ms. Never
+retry errors or nonempty results, including partial or conflicting evidence.
+
+In the `alert-enricher` container logs, group `correlation` lines by `cid`
+and `event_ns`. Check `attempts` and `rows` for `hubble_empty` or
+`hubble_rows`. A `retry_budget` entry means the next attempt was skipped.
+For same-Pod checks `port` is the original socket port. A nonempty response
+can still fail the tuple, peer identity, verdict or endpoint trace checks.
+`mount_probe_mismatch` means process evidence failed before Hubble lookup.
+Errors identify the stage and exception class without logging payloads.
+
 Keep Sidekick expiry at 900 seconds. Missing or truncated data,
 unknown identities, timeouts and unreviewed peers must forward. After
 publication compare Loki Warnings and Notice events with the relay's

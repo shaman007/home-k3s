@@ -58,7 +58,7 @@ def endpoint(peer, manager=False):
     )
 
 
-def reviewed_network(f, flows):
+def reviewed_network(f, flows, reject):
     """Validate local listeners or resolve both Pod identities at event time."""
     src, dst = f["fd.name"].split("->")
     src, client = src.rsplit(":", 1)
@@ -73,10 +73,12 @@ def reviewed_network(f, flows):
         or int(client) > 65535
         or type(server) is not bool
     ):
-        return False
+        return reject("socket_fields")
     if src == dst and (src, f["fd.type"]) in (("::1", "ipv6"), ("127.0.0.1", "ipv4")):
-        return (src == "::1" and not server and 8500 <= port <= 8503) or (
-            src == "127.0.0.1" and server and port == 8500
+        return (
+            (src == "::1" and not server and 8500 <= port <= 8503)
+            or (src == "127.0.0.1" and server and port == 8500)
+            or reject("loopback_scope")
         )
     local = src == dst
     pods = ipaddress.IPv4Network("10.42.0.0/16")
@@ -85,7 +87,7 @@ def reviewed_network(f, flows):
         or any(ipaddress.IPv4Address(ip) not in pods for ip in (src, dst))
         or not (port == 8501 if server and not local else 10000 <= port <= 11999)
     ):
-        return False
+        return reject("socket_scope")
     instant = dt.datetime.fromtimestamp(f["evt.time"] / 1e9, dt.UTC)
     # Same-Pod traffic can bypass Cilium. Confirm that address via a concurrent
     # manager request to the same Pod's control port instead.
@@ -103,20 +105,20 @@ def reviewed_network(f, flows):
             or abs(dt.datetime.fromisoformat(flow["time"]) - instant)
             > dt.timedelta(seconds=2)
         ):
-            return False
+            return reject("tuple_or_time")
         if not endpoint(flow["source"], server or local) or not endpoint(
             flow["destination"]
         ):
-            return False
+            return reject("peer_identity")
         owner = flow["destination" if server or local else "source"]
         if owner["pod_name"] != f["k8s.pod.name"] or flow["verdict"] != "FORWARDED":
-            return False
+            return reject("owner_or_verdict")
         if (
             flow.get("trace_observation_point") == "TO_ENDPOINT"
             and flow["is_reply"] is False
         ):
             found = True
-    return found
+    return found or reject("missing_endpoint_trace")
 
 
 def reviewed_redirect(f):
@@ -212,9 +214,14 @@ def mount_probe(events, redirect):
 
 def confirms(rows, labels, description, instant, flows):
     """Bind the unmodified Sidekick message to its exact Falco event in Loki."""
+
+    def reject(reason):
+        evidence.diagnostic(labels["container_id"], instant, reason)
+        return False
+
     tag = rows[0]["output_fields"]["container.image.tag"]
     if not re.fullmatch(r"v1[.]13[.][0-9]+", tag):
-        return False
+        return reject("trace_identity")
     identity = {
         "container.id": labels["container_id"],
         "k8s.ns.name": "longhorn-system",
@@ -226,10 +233,12 @@ def confirms(rows, labels, description, instant, flows):
     events, matches = [], []
     for row in rows:
         f = row["output_fields"]
-        if row["hostname"] != labels["hostname"] or row["source"] != "syscall":
-            return False
-        if not identity.items() <= f.items():
-            return False
+        if (
+            row["hostname"] != labels["hostname"]
+            or row["source"] != "syscall"
+            or not identity.items() <= f.items()
+        ):
+            return reject("trace_identity")
         if row["rule"] == NOTICE and row["priority"] == "Notice":
             events.append(f)
         elif (
@@ -240,11 +249,14 @@ def confirms(rows, labels, description, instant, flows):
             and reviewed_redirect(f)
         ):
             matches.append(f)
-    return (
-        len(matches) == 1
-        and mount_probe(events, matches[0])
-        and reviewed_network(matches[0], flows)
-    )
+    if len(matches) != 1:
+        return reject("redirect_mismatch")
+    if not mount_probe(events, matches[0]):
+        return reject("mount_probe_mismatch")
+    if not reviewed_network(matches[0], flows, reject):
+        return False
+    evidence.diagnostic(labels["container_id"], instant, "probe_confirmed")
+    return True
 
 
 def lookup(cid, instant):

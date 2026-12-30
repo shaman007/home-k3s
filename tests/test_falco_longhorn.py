@@ -2,7 +2,7 @@
 
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import yaml
 
@@ -141,6 +141,59 @@ class LonghornAlerts(unittest.TestCase):
         rows[0]["hostname"] = NODE
         self.assertFalse(check(alert, rows))
 
+    def check_retries(self, alert, rows, flow, local):
+        """Only retry an empty cross-Pod query within the scheduling budget."""
+        valid = [{"flow": flow}]
+        dropped = [{"flow": dict(flow, verdict="DROPPED")}]
+        for responses, expected, reason in [
+            ([[], valid], not local, "hubble_empty" if local else "probe_confirmed"),
+            (
+                [[], [], valid],
+                not local,
+                "hubble_empty" if local else "probe_confirmed",
+            ),
+            ([[], [], []], False, "hubble_empty"),
+            ([[{"lost_events": {}}], valid], False, "network_error"),
+            ([dropped, valid], False, "owner_or_verdict"),
+            ([TimeoutError("private message"), valid], False, "hubble_error"),
+        ]:
+            delayed = Mock(side_effect=responses)
+            pause = Mock()
+            with patch("builtins.print") as log:
+                result = lh.confirmed(alert, Mock(return_value=rows), pause, delayed)
+            attempts = 1 if local or responses[0] != [] else len(responses)
+            self.assertEqual(result, expected)
+            self.assertEqual(
+                delayed.call_args_list, [delayed.call_args_list[0]] * attempts
+            )
+            self.assertEqual(
+                pause.call_args_list, [call(0.75), call(0.5), call(0.85)][:attempts]
+            )
+            self.assertIn("reason=" + reason, str(log.call_args_list))
+            self.assertNotIn("private message", str(log.call_args_list))
+        if not local:
+            delayed = Mock(side_effect=[[], TimeoutError(), valid])
+            with patch("builtins.print") as log:
+                self.assertFalse(
+                    lh.confirmed(alert, Mock(return_value=rows), Mock(), delayed)
+                )
+            self.assertEqual(delayed.call_count, 2)
+            self.assertIn(
+                "reason=hubble_error error=TimeoutError attempts=2",
+                str(log.call_args_list),
+            )
+            delayed = Mock(side_effect=[[], dropped, valid])
+            self.assertFalse(
+                lh.confirmed(alert, Mock(return_value=rows), Mock(), delayed)
+            )
+            self.assertEqual(delayed.call_count, 2)
+            with patch.object(lh.evidence.time, "monotonic", side_effect=[0, 2.2]):
+                delayed = Mock(side_effect=[[], valid])
+                self.assertFalse(
+                    lh.confirmed(alert, Mock(return_value=rows), Mock(), delayed)
+                )
+                delayed.assert_called_once()
+
     def test_network_identity(self):
         """Exercise manager, cross-Pod and self connections and incomplete flows."""
         for server, local in [(True, False), (False, False), (True, True)]:
@@ -203,21 +256,7 @@ class LonghornAlerts(unittest.TestCase):
                     alert, lambda *_: rows, lambda _: None, lambda *_: [{"flow": flow}]
                 )
 
-            if server and not local:
-                for first, expected, calls in [
-                    ([], True, 2),
-                    ([{"lost_events": {}}], False, 1),
-                    ([{"flow": dict(flow, verdict="DROPPED")}], False, 1),
-                ]:
-                    delayed = Mock(side_effect=[first, [{"flow": flow}]])
-                    result = lh.confirmed(
-                        alert, Mock(return_value=rows), lambda _: None, delayed
-                    )
-                    self.assertEqual(result, expected)
-                    self.assertEqual(delayed.call_count, calls)
-                    self.assertEqual(
-                        delayed.call_args_list[0], delayed.call_args_list[-1]
-                    )
+            self.check_retries(alert, rows, flow, local)
             self.assertFalse(check(alert, rows))
             self.assertTrue(verify())
             flow["verdict"] = "DROPPED"
@@ -289,6 +328,19 @@ class LonghornAlerts(unittest.TestCase):
             alert, rows = fixture(shape)
             del alert["labels"][key]
             self.assertFalse(check(alert, rows))
+
+    def test_untrusted_warning_time(self):
+        """Forward malformed timestamps without querying Loki or logging the body."""
+        alert, _ = fixture(REVIEWED[0])
+        description = alert["annotations"]["description"]
+        for message in ("private", description[:12] + "private"):
+            alert["annotations"]["description"] = message
+            query = Mock()
+            with patch("builtins.print") as log:
+                self.assertFalse(lh.confirmed(alert, query, Mock()))
+            query.assert_not_called()
+            log.assert_called_once()
+            self.assertNotIn("private", str(log.call_args_list))
 
     def test_evidence_unavailable_or_mismatched(self):
         """Fail open when lookup or message correlation fails."""
