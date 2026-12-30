@@ -91,8 +91,13 @@ def reviewed_network(f, flows, reject):
     instant = dt.datetime.fromtimestamp(f["evt.time"] / 1e9, dt.UTC)
     # Same-Pod traffic can bypass Cilium. Confirm that address via a concurrent
     # manager request to the same Pod's control port instead.
+    observations = flows(src, int(client), dst, port, instant)
+    # Only an explicit empty response after the full probe and socket checks.
+    if observations == []:
+        evidence.diagnostic(f["container.id"], f["evt.time"], "probe_without_flow")
+        return True
     found = False
-    for row in flows(src, int(client), dst, port, instant):
+    for row in observations:
         flow = row["flow"]
         tcp = flow["l4"]["TCP"]
         if (

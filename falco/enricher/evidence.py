@@ -107,7 +107,7 @@ def confirm(alert, verify, flows, query, pause):
                     break
                 if service != 9141 and time.monotonic() - started + delay > 2.5:
                     diagnostic(cid, instant, "retry_budget", attempts=attempts)
-                    break
+                    raise TimeoutError("Hubble retries incomplete")
                 pause(delay)
                 attempts += 1
                 result = flows(src, port, dst, service, when)

@@ -351,12 +351,13 @@ stdout/stderr from the first subsequent pipe write end immediately before
 clone. A successful TCP dup3 must occur during the first millisecond. The
 same child must execute /usr/bin/umount within 2 ms, open a numeric
 /tmp/kubelet-detect-safe-umount probe and exit within 30 ms. Child socket
-activity, conflicting descriptor evidence or incomplete evidence keeps the
+activity, conflicting descriptor evidence or an incomplete process trace keeps the
 notification visible. Descriptor attribution is sensor context, not a proof
 of kernel state.
 
 * IPv6 loopback clients use ports 8500–8503. IPv4 loopback server uses 8500.
-* For other addresses require the Pod network and Hubble identities in the
+* For other addresses require the Pod network. For nonempty Hubble results
+  require identities in the
   default cluster, Longhorn namespace and service account. Match the exact
   forwarded TCP tuple within two seconds for manager DaemonSet requests to
   the reporting instance manager on 8501 or outbound instance-manager
@@ -382,8 +383,14 @@ can still fail the tuple, peer identity, verdict or endpoint trace checks.
 `mount_probe_mismatch` means process evidence failed before Hubble lookup.
 Errors identify the stage and exception class without logging payloads.
 
-Keep Sidekick expiry at 900 seconds. Missing or truncated data,
-unknown identities, timeouts and unreviewed peers must forward. After
+Only for a fully confirmed Longhorn mount probe on a reviewed socket,
+suppress the notification when every scheduled Hubble query completes
+successfully with an empty list. Log `probe_without_flow`. This leaves the
+peer unverified and keeps the original Warning in Loki. A skipped retry,
+error, lost events, partial trace or conflicting peer still forwards the
+Warning. FRR and Argo still require positive flow evidence.
+
+Keep Sidekick expiry at 900 seconds. After
 publication compare Loki Warnings and Notice events with the relay's
 confirmed-probe messages and all Alertmanager replicas. Verify that new
 versions, ports and deployment changes remain within the reviewed scope.

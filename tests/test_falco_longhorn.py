@@ -146,13 +146,19 @@ class LonghornAlerts(unittest.TestCase):
         valid = [{"flow": flow}]
         dropped = [{"flow": dict(flow, verdict="DROPPED")}]
         for responses, expected, reason in [
-            ([[], valid], not local, "hubble_empty" if local else "probe_confirmed"),
+            ([[], valid], True, "probe_without_flow" if local else "probe_confirmed"),
             (
                 [[], [], valid],
-                not local,
-                "hubble_empty" if local else "probe_confirmed",
+                True,
+                "probe_without_flow" if local else "probe_confirmed",
             ),
-            ([[], [], []], False, "hubble_empty"),
+            ([[], [], []], True, "probe_without_flow"),
+            ([None, valid], False, "hubble_error"),
+            (
+                [[{"flow": dict(flow, trace_observation_point="FROM_ENDPOINT")}]],
+                False,
+                "missing_endpoint_trace",
+            ),
             ([[{"lost_events": {}}], valid], False, "network_error"),
             ([dropped, valid], False, "owner_or_verdict"),
             ([TimeoutError("private message"), valid], False, "hubble_error"),
@@ -257,7 +263,13 @@ class LonghornAlerts(unittest.TestCase):
                 )
 
             self.check_retries(alert, rows, flow, local)
-            self.assertFalse(check(alert, rows))
+            for index in range(len(rows)):
+                empty = Mock(return_value=[])
+                partial = rows[:index] + rows[index + 1 :]
+                self.assertFalse(
+                    lh.confirmed(alert, Mock(return_value=partial), Mock(), empty)
+                )
+                empty.assert_not_called()
             self.assertTrue(verify())
             flow["verdict"] = "DROPPED"
             self.assertFalse(verify())
