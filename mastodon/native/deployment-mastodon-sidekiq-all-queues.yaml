@@ -5,7 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/name: mastodon
     app.kubernetes.io/instance: mastodon
-    app.kubernetes.io/version: v5.0.2
+    app.kubernetes.io/version: v5.0.4
     app.kubernetes.io/managed-by: argocd
     app.kubernetes.io/component: sidekiq-all-queues
     app.kubernetes.io/part-of: rails
@@ -57,7 +57,7 @@ spec:
           capabilities:
             drop:
             - ALL
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
+        image: harbor.andreybondarenko.com/library/mastodon:2026-12-28-022910@sha256:f7f5c79e206ce357a0e41bdb183725a5f5b03ed766e68c74c7b60064ad5de4c6
         imagePullPolicy: Always
         command:
         - bundle
@@ -191,7 +191,7 @@ spec:
       automountServiceAccountToken: false
       initContainers:
       - name: wait-for-data-services
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
+        image: harbor.andreybondarenko.com/library/mastodon:2026-12-28-022910@sha256:f7f5c79e206ce357a0e41bdb183725a5f5b03ed766e68c74c7b60064ad5de4c6
         imagePullPolicy: Always
         workingDir: /opt/mastodon
         command:
@@ -236,7 +236,7 @@ spec:
           mountPath: /startup-gate
           readOnly: true
       - name: wait-for-schema
-        image: harbor.andreybondarenko.com/library/mastodon:v5.0.2-1770783b7e70@sha256:7fac35dd9609708f070a38bace04ebd7e888ace6d8d07db978af9dfc9ddbc1c5
+        image: harbor.andreybondarenko.com/library/mastodon:2026-12-28-022910@sha256:f7f5c79e206ce357a0e41bdb183725a5f5b03ed766e68c74c7b60064ad5de4c6
         imagePullPolicy: Always
         workingDir: /opt/mastodon
         command:
