@@ -110,3 +110,59 @@ network renumbering.
 
 References: <https://github.com/siderolabs/talos-backup> and
 <https://docs.siderolabs.com/talos/v1.14/disaster-recovery/disaster-recovery>.
+
+## Hybrid age rehearsal, 2027-01-01
+
+[Cryptography inventory](cryptography-inventory.md) records related trust dependencies.
+The talos-backup Argo application was Synced/Healthy without a reconciliation
+pause. ExternalSecret was Ready. The hourly job succeeded at 14:17:25 UTC.
+The synchronized public recipient matched the workstation X25519 recipient.
+The dedicated writer listed the 14:17:01 object but GetObject returned
+AccessDenied. Keep the writer scoped. Use a separate authorized recovery
+reader for verification. The in-cluster S3 endpoint uses HTTP after age
+encryption. Review transport protection separately.
+
+The running image pinned at sha256:a471cdd8df6b86b51e5de8dc34699a894168eae5eff265651e91f150088bb72e
+contains filippo.io/age v1.4.0 and hybrid parsing symbols. This is evidence
+of library support. A production-format test of the writer is still required.
+
+### Repeat the isolated test
+
+Use a trusted workstation with age 1.3.2 or compatible, zstd, verified
+etcdutl 3.7.1 on PATH, private memory, disabled or protected swap and enough
+/dev/shm for two compressed copies, the uncompressed database and restore.
+The input must be a trusted compressed encrypted snapshot.
+
+```sh
+bash tools/verify_etcd_age_hybrid.sh "$snapshot" "$identity"
+```
+
+The script generates an ephemeral hybrid identity, re-encrypts the compressed
+bytes, checks the stanza, decrypts and compares bytes, then checks status and
+restores with normal integrity checks. Only metadata goes to stdout. Temporary
+files are removed on exit. Check for residual tmpfs data after forced termination.
+
+The 2026-11-16 15:17:01 UTC local archive passed with revision 142050616,
+10353 keys and 1583857664 bytes. No production cluster was bootstrapped.
+The trial identity was discarded. This did not migrate any retained object.
+
+### Production transition gates
+
+1. Obtain separate scoped recovery read access. Verify a recent scheduled
+   object with the existing identity and retain an independent encrypted copy.
+2. Generate a dedicated persistent hybrid identity on a trusted recovery host
+   using age-keygen -pq. Verify independent offline custody and recovery before
+   use. Keep the classical identity and its paths intact for old snapshots
+   and OpenBao recovery. Never send a private identity to the cluster.
+3. With authorization, test the pinned producer against an isolated prefix
+   outside home-k8s/ with no production retention job. Verify the only age
+   recipient is hybrid. Decrypt using the offline copy, decompress and perform
+   an isolated etcdutl restore. Stop on any incompatibility.
+4. After approval, change only AGE_RECIPIENT_PUBLIC_KEY in OpenBao KV
+   talos-backup, preserving AWS fields. Verify ESO convergence, then check
+   the next scheduled upload and repeat the independent restore. Do not
+   add a parallel X25519-only recipient as a fallback.
+5. On failure restore the previous public field, confirm reconciliation
+   and verify a new classical snapshot. Preserve both identities for their
+   respective backup generations. Do not prune old recovery copies as part
+   of this change.
