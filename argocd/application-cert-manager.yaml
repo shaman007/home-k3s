@@ -15,6 +15,7 @@ spec:
       helm:
         releaseName: cert-manager
         values: |
+          featureGates: "MLDSAPrivateKeys=true"
           extraArgs:
             - --acme-http01-solver-nameservers=1.1.1.1:53,8.8.8.8:53
           startupapicheck:
@@ -60,6 +61,7 @@ spec:
           networkPolicy:
             enabled: true
           webhook:
+            featureGates: "MLDSAPrivateKeys=true"
             replicaCount: 3
             strategy:
               type: RollingUpdate
