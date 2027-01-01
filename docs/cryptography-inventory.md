@@ -14,8 +14,8 @@ depend on a classical CA. No compromise inferred.
 ## 1. Recovery and stored data
 
 - **etcd** — [rehearsal and transition gates](talos-etcd-backup.md#hybrid-age-rehearsal-2027-01-01).
-  Highest priority. The running job still targets a classical age recipient.
-- **Shared recovery key dependency** — 16 local age files across talos-backup
+  The job now targets a single hybrid recipient. Historical copies remain classical.
+- **Shared recovery key dependency** — the initial 16 local age files across talos-backup
   and openbao-recovery had X25519 as the first stanza, including historical
   machine configurations, Kubernetes Secrets and OpenBao recovery material.
   tools/openbao/consumer.py and tools/bootstrap/openbao_tls_transition.py use
@@ -85,7 +85,7 @@ Check actual workload clients independently, including older mobile clients.
   owner-specific checks. No global exclusion of DSA, obsolete DH or
   pairing-based cryptography is possible from these observations.
 
-First validate a fresh hybrid etcd artifact. Next tackle recovery archives,
+Prioritize independent offline key custody, historical recovery archives,
 long-lived P-256 and Ed25519 trust dependencies and DNSSEC. Keep RSA and
 larger curves on the migration list. Do not replace supported hybrid key
 exchange with classical-only curves as a side effect of changing signatures.

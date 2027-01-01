@@ -3,16 +3,22 @@
 ## Active configuration
 
 Hourly at minute 17 UTC, `talos-backup/talos-backup` takes an etcd snapshot,
-compresses it with zstd, encrypts it with age and uploads to SeaweedFS bucket
+compresses it with zstd, encrypts it with hybrid age (ML-KEM-768 + X25519)
+and uploads to SeaweedFS bucket
 `talos-etcd`, prefix `home-k8s/`. The CronJob is enabled. The count-based
 [backup retention policy](backup-retention.md) keeps the newest 20 completed
 encrypted snapshots using a separate 15-minute consumer. Remove the previous
 30-day bucket lifecycle when activating this policy. Twenty hourly snapshots
 cover about 20 hours; this is not a 20-day retention window.
 
-The dedicated S3 identity has `Write` and `List` scoped to `talos-etcd`, not the
+The dedicated S3 writer has `Write` and `List` scoped to `talos-etcd`, not the
 administrative credentials. SeaweedFS's coarse Write permission also covers
 object deletion; this is not an append-only/immutable backup destination.
+The separate `talos-etcd-recovery` identity has Read and List only on this
+bucket. Its credentials live in OpenBao KV `talos-etcd-recovery` outside
+the writer's ExternalSecret. Use an authorized recovery consumer over HTTPS.
+Preserve independent downloaded copies for an outage of OpenBao or S3.
+
 OpenBao KV `talos-backup` contains `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
 and `AGE_RECIPIENT_PUBLIC_KEY`. The `talos-backup` policy and
 `external-secrets-talos-backup` Kubernetes auth role restrict access to this KV
@@ -35,12 +41,20 @@ been tested with an injected notification by this repair.
 
 ## Recovery key and independent copy
 
-The dedicated workstation identity is stored with mode 0600 under
-`/home/shaman007/.config/talos-backup/age-key.txt`, in a mode-0700 directory.
-Its public recipient is in the adjacent `age-recipient.txt`. Keep an independent
-offline copy of the private identity; copying it offline is still the owner's
-outstanding step. The YubiKey-backed SSH signing key is not used for encryption.
-Do not paste the private identity into chat, Git, logs, or cluster configuration.
+Workstation paths under `~/.config/talos-backup/` (0700, files 0600):
+
+| Generation | Identity | Public recipient |
+| --- | --- | --- |
+| Hybrid, 2027-01-01 cutover | `age-mlkem-20270101.key` | `age-mlkem-20270101.recipient` |
+| Classical, historical archives | `age-key.txt` | `age-recipient.txt` |
+
+Keep both. The legacy paths also serve OpenBao recovery tooling.
+Use `age-inspect` to identify the format before choosing a key.
+The temporary recovery envelope `~/.local/state/talos-backup/talos-etcd-age-mlkem-20270101.txt.age`
+requires the old identity. It shares the workstation's failure domain and
+exposes the new identity to the security limits of the old key if obtained.
+Independent offline custody and rewrapping remain outstanding. Keep all
+private identities out of Git, logs and cluster configuration.
 
 A verified encrypted snapshot and non-secret `verification.json` are under
 `/home/shaman007/.local/state/talos-backup/`, also protected with owner-only
@@ -74,13 +88,9 @@ recovery after loss of all hosts or the SeaweedFS disk.
 
 ## GitOps handoff
 
-The repair temporarily set `argocd.argoproj.io/skip-reconcile=true` on only
-`talos-backup` and `kubernetes-prometheus` to prevent old Git state undoing the
-live fix. Repository manifests contain the matching schedule, secret integration,
-network policy and alerts. Nothing was committed or pushed by the repair.
-After these changes reach the configured Git revision, remove that annotation
-from both applications and verify they reconcile Synced/Healthy. Do not remove
-the pause while Git still contains the suspended schedule and old alert rules.
+The 2026 repair pause has ended for `talos-backup`. The 2027 change
+used the existing public recipient field and required no change to the
+CronJob, ExternalSecret mapping, schedule or Argo CD controls.
 
 OpenBao KV/auth policies and SeaweedFS identities/lifecycle are external state:
 restoring Kubernetes manifests alone does not recreate them. Preserve them in
@@ -124,7 +134,7 @@ encryption. Review transport protection separately.
 
 The running image pinned at sha256:a471cdd8df6b86b51e5de8dc34699a894168eae5eff265651e91f150088bb72e
 contains filippo.io/age v1.4.0 and hybrid parsing symbols. This is evidence
-of library support. A production-format test of the writer is still required.
+of library support. The isolated producer test below subsequently confirmed compatibility.
 
 ### Repeat the isolated test
 
@@ -146,7 +156,7 @@ The 2026-11-16 15:17:01 UTC local archive passed with revision 142050616,
 10353 keys and 1583857664 bytes. No production cluster was bootstrapped.
 The trial identity was discarded. This did not migrate any retained object.
 
-### Production transition gates
+### Rotation procedure
 
 1. Obtain separate scoped recovery read access. Verify a recent scheduled
    object with the existing identity and retain an independent encrypted copy.
@@ -166,3 +176,43 @@ The trial identity was discarded. This did not migrate any retained object.
    and verify a new classical snapshot. Preserve both identities for their
    respective backup generations. Do not prune old recovery copies as part
    of this change.
+
+## Hybrid cutover, 2027-01-01 UTC
+
+All 20 pre-cutover bucket objects were downloaded under
+`~/.local/state/talos-backup/hybrid-20270101/classic/`, authenticated with
+age and tested with zstd. Local SHA256SUMS covers this set. Normal bucket
+retention still rolls old objects out. The 14:17:01 object restored at
+revision 181045221 with 9236 keys.
+
+An isolated Job from the same CronJob template wrote the 15:01:02 snapshot
+under `hybrid-test-20270101/` outside count-based retention. Its single
+hybrid recipient was checked and recovery via the emergency envelope restored
+revision 181069804 with 9229 keys. The old identity alone failed as expected.
+Retain that test object separately until cleanup is approved.
+
+The OpenBao KV update from version 1 to 2 changed only the public recipient.
+The AWS fields compared equal and External Secrets synchronized the new value.
+To check a newly downloaded production snapshot without first re-encrypting it,
+use the same isolated workstation prerequisites as above:
+
+```sh
+bash tools/verify_etcd_age_hybrid.sh --verify-production "$snapshot" \
+  "$HOME/.config/talos-backup/age-mlkem-20270101.key"
+```
+
+This mode requires exactly one hybrid recipient. It authenticates and
+decompresses the original file and runs an isolated etcdutl restore.
+
+The scheduled Job at 15:17:00 completed at 15:17:31. Its 15:17:01 object
+(69245110 bytes) had one mlkem768x25519 recipient. The original identity
+alone failed. Both the unwrapped emergency copy and the working identity
+restored revision 181090215, 11179 keys, hash 409119887 and 1583857664 bytes
+in isolated tmpfs. The encrypted object and verification metadata are under
+`~/.local/state/talos-backup/hybrid-20270101/scheduled/`. This test covers
+snapshot recovery only. No live etcd members were changed.
+
+Argo CD was Synced/Healthy. Alertmanager silence
+`646a2a26-7d8d-4226-b8ae-f075625fc0a8` covered only scheduler freshness and
+suspension during the migration. It was set to expire at 15:52:59 and
+removed at 15:18:23, confirmed expired on all three replicas.
