@@ -11,6 +11,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
+import re
 import shutil
 import ssl
 # Administrative processes use the executable allowlist and never an implicit shell.
@@ -24,6 +26,10 @@ except ModuleNotFoundError:
     from probe_openbao_tls import probe
 
 ROOT = Path(__file__).resolve().parents[2]
+KEYS = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config/talos-backup"
+IDENTITY = KEYS / "age-mlkem-20270101.key"
+RECIPIENT = KEYS / "age-mlkem-20270101.recipient"
+LEGACY = KEYS / "age-key.txt"
 OLD_HOST = "openbao-api.int.andreybondarenko.com"
 NEW_HOST = "openbao-active.openbao.svc.cluster.local"
 OLD_URL = "https://" + OLD_HOST + ":8200"
@@ -101,22 +107,20 @@ def write(state, name, value):
 
 def encrypted_backup(state, name, objects):
     """Encrypt sensitive objects in memory and verify an exact age round trip."""
-    recipient = (
-        Path("/home/shaman007/.config/talos-backup/age-recipient.txt")
-        .read_text(encoding="utf-8")
-        .strip()
-    )
-    identity = "/home/shaman007/.config/talos-backup/age-key.txt"
+    recipient = RECIPIENT.read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"age1pq1[a-z0-9]+", recipient):
+        raise ValueError("Expected one hybrid age recipient")
     plaintext = json.dumps(objects, sort_keys=True).encode()
     output = state / (name + ".json.age")
     if output.exists():
         raise ValueError("Refusing to overwrite encrypted backup")
     ciphertext = run(["age", "-r", recipient], plaintext)
-    output.write_bytes(ciphertext)
-    output.chmod(0o600)
-    restored = run(["age", "-d", "-i", identity, str(output)])
+    restored = run(["age", "-d", "-i", str(IDENTITY)], ciphertext)
     if restored != plaintext:
         raise RuntimeError("Encrypted backup round trip differs")
+    with output.open("xb") as stream:
+        os.fchmod(stream.fileno(), 0o600)
+        stream.write(ciphertext)
     write(
         state,
         name + "-verification.json",
@@ -427,9 +431,22 @@ def migrate(state):
     )
 
 
+def previous_tls(state):
+    """Prefer the verified hybrid copy and retain legacy read support."""
+    path = state / "old-backend-tls.json.age"
+    migrated = state / "hybrid" / path.name
+    if migrated.is_file():
+        path = migrated
+    with path.open("rb") as stream:
+        legacy = stream.read(64).startswith(b"age-encryption.org/v1\n-> X25519 ")
+    identity = LEGACY if legacy and path != migrated else IDENTITY
+    return json.loads(run(["age", "-d", "-i", str(identity), str(path)]))[0]
+
+
 def rollback(state):
     """Restore old server TLS first, retaining dual client trust until verified."""
     baseline = json.loads((state / "baseline.json").read_text())
+    old = previous_tls(state)
     # Keep dual client trust until the OLD certificate is back on every listener.
     original = next(x for x in baseline["objects"] if x["kind"] == "Certificate")
     kube(
@@ -442,10 +459,6 @@ def rollback(state):
         "-p",
         json.dumps([{"op": "replace", "path": "/spec", "value": original["spec"]}]),
     )
-    identity = "/home/shaman007/.config/talos-backup/age-key.txt"
-    old = json.loads(
-        run(["age", "-d", "-i", identity, str(state / "old-backend-tls.json.age")])
-    )[0]
     # Feed sensitive JSON patch through stdin, never process arguments.
     # kubectl --patch-file=/dev/stdin keeps restored key material in memory only.
     kube(
@@ -475,10 +488,7 @@ def rollback(state):
 def restore_clients(state):
     """Restore clients and reconciliation only after old TLS is live everywhere."""
     # This stage is ONLY for rollback after the old certificate is live again.
-    identity = "/home/shaman007/.config/talos-backup/age-key.txt"
-    old = json.loads(
-        run(["age", "-d", "-i", identity, str(state / "old-backend-tls.json.age")])
-    )[0]
+    old = previous_tls(state)
     certificate = base64.b64decode(old["data"]["tls.crt"]).decode()
     first_certificate = certificate.split("-----END CERTIFICATE-----", 1)[0]
     first_certificate += "-----END CERTIFICATE-----\n"

@@ -19,8 +19,8 @@ depend on a classical CA. No compromise inferred.
   and openbao-recovery had X25519 as the first stanza, including historical
   machine configurations, Kubernetes Secrets and OpenBao recovery material.
   tools/openbao/consumer.py and tools/bootstrap/openbao_tls_transition.py use
-  Talos recovery paths. Keep the existing identity usable. Migrate each
-  recovery set independently with a tested offline recovery path.
+  Talos recovery paths. Keep the existing identity usable. See the [verified hybrid transfer set](talos-etcd-backup.md#offline-transfer-set-2027-01-01)
+  for later updates. Physical separation remains pending.
 - **API storage** — all three API servers specify encryption provider configs.
   The active provider order, coverage and rewrite state were not inspected.
   Protect machine configuration recovery separately from etcd.

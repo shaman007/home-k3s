@@ -51,13 +51,37 @@ Workstation paths under `~/.config/talos-backup/` (0700, files 0600):
 | Hybrid, 2027-01-01 cutover | `age-mlkem-20270101.key` | `age-mlkem-20270101.recipient` |
 | Classical, historical archives | `age-key.txt` | `age-recipient.txt` |
 
-Keep both. The legacy paths also serve OpenBao recovery tooling.
+Keep both. OpenBao writes use only the hybrid recipient. Original archives still need the old key.
 Use `age-inspect` to identify the format before choosing a key.
 The temporary recovery envelope `~/.local/state/talos-backup/talos-etcd-age-mlkem-20270101.txt.age`
 requires the old identity. It shares the workstation's failure domain and
 exposes the new identity to the security limits of the old key if obtained.
-Independent offline custody and rewrapping remain outstanding. Keep all
-private identities out of Git, logs and cluster configuration.
+A separately wrapped copy is in the transfer set below. Independent offline
+custody is pending. Keep private identities out of Git, logs and cluster configuration.
+
+### Offline transfer set, 2027-01-01
+
+Transfer `~/.local/state/offline-recovery-20270101/` and
+`~/.config/talos-backup/offline-unlock-20270101.key` to **separate** protected
+media. The latter is the only key needed to open the recovery envelope inside
+this set. It grants access to the working hybrid identity and all its archives.
+The original envelope outside this set remains accessible with the old key.
+Preserving originals also preserves their exposure to classical key recovery.
+
+Verify the SHA-256 of `SHA256SUMS` against the trusted workstation copy before
+running `bash verify.sh /path/to/offline-unlock-20270101.key` on an isolated
+Linux host with age 1.3.2 and memory-backed /dev/shm. See README.txt in the set.
+The 55 local archives comprise 40 re-encrypted and 15 already hybrid files.
+This is a fixed local inventory, without subsequent S3 snapshots or live updates.
+An isolated test restored all 30 etcd snapshots with etcdutl 3.7.1, checked
+both LUKS2 key/header pairs and inspected both Raft snapshots and their
+internal checksums. A Raft restore still requires matching unseal material.
+
+OpenBao recovery tools prefer a sibling `hybrid/` copy of the same name for
+the initialization archive, Kubernetes mirror and historical backend TLS.
+Keep these copies separate from the offline set. A corrupt preferred copy
+stops recovery. Original X25519 files remain readable in their original
+location when no preferred copy exists.
 
 A verified encrypted snapshot and non-secret `verification.json` are under
 `/home/shaman007/.local/state/talos-backup/`, also protected with owner-only

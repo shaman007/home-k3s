@@ -28,6 +28,39 @@ with patch.dict(sys.modules, {"recovery": recovery}):
 class ScanRemediationBoundaryTests(unittest.TestCase):
     """Keep credential diagnostics private and process/HTTP targets explicit."""
 
+    def test_recovery_prefers_hybrid_and_keeps_legacy_reads(self):
+        """Prefer the sibling copy and never retry a broken one with the old key."""
+        with tempfile.TemporaryDirectory() as tmp, patch.object(CONSUMER, "command") as run:
+            source = Path(tmp) / "fixture.age"
+            source.write_bytes(b"age-encryption.org/v1\n-> X25519 fixture")
+            run.return_value.stdout = b"{}"
+            CONSUMER.decrypt(source)
+            self.assertIn(str(CONSUMER.LEGACY), run.call_args.args[0])
+            copy = source.parent / "hybrid" / source.name
+            copy.parent.mkdir()
+            copy.write_bytes(b"fixture")
+            run.reset_mock()
+            run.side_effect = recovery.RecoveryError("fixture")
+            with self.assertRaises(recovery.RecoveryError):
+                CONSUMER.decrypt(source)
+            run.assert_called_once_with(["age", "-d", "-i", str(CONSUMER.IDENTITY), str(copy)])
+
+    def test_recovery_rejects_classical_recipient_and_mismatched_roundtrip(self):
+        """Only verified hybrid archives should reach disk."""
+        with tempfile.TemporaryDirectory() as tmp, patch.object(CONSUMER, "command") as run:
+            path = Path(tmp) / "fixture.age"
+            recipient = Path(tmp) / "recipient"
+            with patch.object(CONSUMER, "RECIPIENT", recipient):
+                recipient.write_text("age1classic")
+                with self.assertRaises(recovery.RecoveryError):
+                    CONSUMER.encrypt_bytes(path, b"example")
+                run.assert_not_called()
+                recipient.write_text("age1pq1fixture")
+                run.return_value.stdout = b"mismatch"
+                with self.assertRaises(recovery.RecoveryError):
+                    CONSUMER.encrypt_bytes(path, b"example")
+                self.assertFalse(path.exists())
+
     def test_ca_exception_accepts_only_public_certificates(self):
         """A private key or mixed PEM bundle must fail before any certificate persistence."""
         with tempfile.TemporaryDirectory() as temporary:

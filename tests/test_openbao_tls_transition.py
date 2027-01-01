@@ -68,6 +68,7 @@ class OpenBaoTLSRecoverySafety(unittest.TestCase):
         original = {"kind": "Certificate", "spec": {"issuerRef": {"name": "old-issuer"}}}
         with tempfile.TemporaryDirectory() as temporary:
             state = Path(temporary)
+            (state / "old-backend-tls.json.age").write_bytes(b"fixture")
             (state / "baseline.json").write_text(json.dumps({"objects": [original]}))
             with (
                 mock.patch.object(transition, "run", return_value=json.dumps([old]).encode()),
@@ -85,6 +86,30 @@ class OpenBaoTLSRecoverySafety(unittest.TestCase):
         self.assertIn(old_key, key_call.kwargs["payload"].decode())
         data_patch = json.loads(key_call.kwargs["payload"])
         self.assertEqual({"op": "replace", "path": "/data", "value": old["data"]}, data_patch[0])
+
+    def test_tls_backup_refuses_classical_or_mixed_recipients(self):
+        """A recipient file must never add a classical fallback."""
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            recipient = state / "recipient"
+            with mock.patch.object(transition, "RECIPIENT", recipient), mock.patch.object(
+                transition, "run"
+            ) as runner:
+                for value in ("age1classic", "age1pq1test\nage1classic"):
+                    recipient.write_text(value)
+                    with self.assertRaises(ValueError):
+                        transition.encrypted_backup(state, "fixture", [])
+                runner.assert_not_called()
+
+    def test_failed_decryption_precedes_live_rollback(self):
+        """No certificate patch is safe without a readable backend backup."""
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            (state / "baseline.json").write_text('{"objects": []}')
+            with mock.patch.object(transition, "kube") as kube:
+                with self.assertRaises(FileNotFoundError):
+                    transition.rollback(state)
+                kube.assert_not_called()
 
     def test_command_failure_does_not_echo_stderr_secrets(self):
         """Suppress arbitrary potentially sensitive command diagnostics."""

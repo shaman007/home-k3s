@@ -22,10 +22,10 @@ from recovery import RecoveryError, recover_kv, supplemental_secrets
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RECOVERY = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".local/state/openbao-recovery"
-IDENTITY = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config/talos-backup/age-key.txt"
-RECIPIENT = (
-    pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config/talos-backup/age-recipient.txt"
-)
+KEYS = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config/talos-backup"
+IDENTITY = KEYS / "age-mlkem-20270101.key"
+RECIPIENT = KEYS / "age-mlkem-20270101.recipient"
+LEGACY = KEYS / "age-key.txt"
 INITIAL = RECOVERY / "openbao-new-initialization-2026-11-16.json.age"
 MIRROR = RECOVERY / "kubernetes-secrets-2026-11-16.age"
 CA = RECOVERY / "openbao-backend-ca.crt"
@@ -88,17 +88,33 @@ def command(args, *, data=None, env=None, allowed=(0,)):
 
 def decrypt(path):
     """Decode an explicitly authorized encrypted archive only in memory."""
-    return json.loads(command(["age", "-d", "-i", str(IDENTITY), str(path)]).stdout)
+    migrated = path.parent / "hybrid" / path.name
+    if migrated.is_file():
+        path = migrated
+    with path.open("rb") as stream:
+        legacy = stream.read(64).startswith(b"age-encryption.org/v1\n-> X25519 ")
+    identity = LEGACY if legacy and path != migrated else IDENTITY
+    return json.loads(command(["age", "-d", "-i", str(identity), str(path)]).stdout)
+
+
+def encrypt_bytes(path, data):
+    """Require one hybrid recipient and verify before exclusive creation."""
+    recipient = RECIPIENT.read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"age1pq1[a-z0-9]+", recipient):
+        raise RecoveryError("Expected one hybrid age recipient")
+    ciphertext = command(["age", "-r", recipient], data=data).stdout
+    if command(["age", "-d", "-i", str(IDENTITY)], data=ciphertext).stdout != data:
+        raise RecoveryError("Encrypted archive verification failed")
+    with path.open("xb") as stream:
+        os.fchmod(stream.fileno(), 0o600)
+        stream.write(ciphertext)
 
 
 def encrypt_new(path, document):
     """Never overwrite original recovery material or create plaintext files."""
     if path.exists():
         raise RecoveryError("Refusing to overwrite the initialization archive")
-    command(["age", "-R", str(RECIPIENT), "-o", str(path)], data=json.dumps(document).encode())
-    path.chmod(0o600)
-    if decrypt(path) != document:
-        raise RecoveryError("Initialization archive verification failed")
+    encrypt_bytes(path, json.dumps(document).encode())
 
 
 def kube(resource, namespace, name):
@@ -249,7 +265,11 @@ def await_unsealed(env):
 
 def initialize(pod):
     """Initialize only a verified new, previously uninitialized recovery server."""
-    if not pod.startswith("openbao-20261116-") or INITIAL.exists():
+    if (
+        not pod.startswith("openbao-20261116-")
+        or INITIAL.exists()
+        or (RECOVERY / "hybrid" / INITIAL.name).exists()
+    ):
         raise RecoveryError("Initialization requires a new recovery pod and absent archive")
     with pod_connection(pod) as env:
         result = command(["vault", "status", "-format=json"], env=env, allowed=(0, 2))
@@ -429,11 +449,7 @@ def snapshot(pod):
         )
         with https_open(request, timeout=60) as response:
             content = response.read()
-        command(["age", "-R", str(RECIPIENT), "-o", str(output)], data=content)
-        output.chmod(0o600)
-        restored = command(["age", "-d", "-i", str(IDENTITY), str(output)]).stdout
-        if restored != content:
-            raise RecoveryError("Encrypted rebuilt snapshot failed verification")
+        encrypt_bytes(output, content)
     print(
         json.dumps(
             {"rebuilt_raft_snapshot_encrypted_and_verified": True, "plaintext_persisted": False}
