@@ -1,0 +1,65 @@
+# Parallel ML-DSA hierarchy. The old CA remains available for rollback.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-mldsa-root
+  namespace: openbao
+spec:
+  isCA: true
+  commonName: home-k8s OpenBao ML-DSA-65 root 2027
+  subject:
+    organizations:
+    - home-k8s
+  secretName: openbao-mldsa-root
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: MLDSA
+    size: 65
+    rotationPolicy: Never
+    encoding: PKCS8
+  usages:
+  - cert sign
+  - crl sign
+  issuerRef:
+    kind: Issuer
+    name: openbao-root-bootstrap
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: openbao-mldsa-ca
+  namespace: openbao
+spec:
+  ca:
+    secretName: openbao-mldsa-root
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-mldsa-staging
+  namespace: openbao
+spec:
+  secretName: openbao-mldsa-staging
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: MLDSA
+    size: 65
+    rotationPolicy: Always
+    encoding: PKCS8
+  usages:
+  - server auth
+  dnsNames:
+  - openbao-api.int.andreybondarenko.com
+  - openbao.openbao.svc
+  - openbao.openbao.svc.cluster.local
+  - openbao-active.openbao.svc
+  - openbao-active.openbao.svc.cluster.local
+  - openbao-internal.openbao.svc
+  - openbao-internal.openbao.svc.cluster.local
+  - '*.openbao-internal.openbao.svc'
+  - '*.openbao-internal.openbao.svc.cluster.local'
+  issuerRef:
+    kind: Issuer
+    name: openbao-mldsa-ca
