@@ -28,9 +28,20 @@ class OllamaModelPersistenceTest(unittest.TestCase):
                 container for container in pod_spec["containers"] if container["name"] == "ollama"
             )
 
-            self.assertEqual("nvidia", pod_spec["runtimeClassName"], path)
+            self.assertNotIn("runtimeClassName", pod_spec, path)
             self.assertEqual({"nvidia.com/gpu.present": "true"}, pod_spec["nodeSelector"], path)
             self.assertEqual(1, ollama["resources"]["limits"]["nvidia.com/gpu"], path)
+
+    def test_gpu_operator_provides_cdi_on_talos(self):
+        """Check the toolkit and device injection used by the Ollama pods."""
+        app = load_yaml("argocd/application-gpu-operator.yaml")
+        values = yaml.safe_load(app["spec"]["source"]["helm"]["values"])
+        self.assertTrue(values["toolkit"]["enabled"])
+        self.assertEqual("/var/lib/nvidia", values["toolkit"]["installDir"])
+        self.assertTrue(values["cdi"]["enabled"])
+        self.assertTrue(values["cdi"]["nriPluginEnabled"])
+        config = yaml.safe_load(values["devicePlugin"]["config"]["data"]["default"])
+        self.assertEqual("cdi-cri", config["flags"]["plugin"]["deviceListStrategy"])
 
     def test_model_pullers_reuse_models_from_persistent_storage(self):
         """Verify model pullers reuse models from persistent storage."""

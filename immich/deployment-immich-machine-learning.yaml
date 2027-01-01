@@ -25,7 +25,6 @@ spec:
         app.kubernetes.io/name: immich-machine-learning
         app.kubernetes.io/part-of: immich
     spec:
-      runtimeClassName: nvidia
       priorityClassName: homelab-essential
       enableServiceLinks: false
       automountServiceAccountToken: false

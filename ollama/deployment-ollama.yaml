@@ -27,7 +27,6 @@ spec:
     spec:
       automountServiceAccountToken: false
       priorityClassName: homelab-best-effort
-      runtimeClassName: nvidia
       enableServiceLinks: false
       nodeSelector:
         nvidia.com/gpu.present: "true"

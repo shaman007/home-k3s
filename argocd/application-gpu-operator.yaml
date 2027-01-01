@@ -35,7 +35,17 @@ spec:
         driver:
           enabled: false
         toolkit:
-          enabled: false
+          enabled: true
+          installDir: /var/lib/nvidia
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+        cdi:
+          enabled: true
+          nriPluginEnabled: true
         hostPaths:
           driverInstallDir: /usr/local
         devicePlugin:
@@ -58,7 +68,7 @@ spec:
                   failOnInitError: true
                   nvidiaDriverRoot: /
                   plugin:
-                    deviceListStrategy: envvar
+                    deviceListStrategy: cdi-cri
                     deviceIDStrategy: uuid
                 sharing:
                   timeSlicing:

@@ -27,7 +27,6 @@ spec:
         app.kubernetes.io/instance: nllb
     spec:
       automountServiceAccountToken: false
-      runtimeClassName: nvidia
       priorityClassName: homelab-best-effort
       enableServiceLinks: false
       nodeSelector:
