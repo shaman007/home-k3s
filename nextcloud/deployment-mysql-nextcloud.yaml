@@ -57,6 +57,7 @@ spec:
           args:
             - --transaction-isolation=READ-COMMITTED
             - --binlog-format=ROW
+            - --innodb-buffer-pool-size=1G
           ports:
             - containerPort: 3306
               name: mysql

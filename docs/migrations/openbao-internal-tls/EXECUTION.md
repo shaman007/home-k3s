@@ -1,5 +1,7 @@
 # Execution checkpoint — 2026-11-12
 
+> Historical record only. Use [the 2027 rollback procedure](MLDSA.md) for the current PKI.
+
 ## Completed live changes
 
 - Created `openbao-root-bootstrap` SelfSigned Issuer, `openbao-internal-root`

@@ -1,18 +1,18 @@
 # OpenBao internal TLS and Harbor bootstrap routing
 
-OpenBao internal TLS was activated on 2026-11-12. Harbor, DNS, MetalLB and the
-router were not changed. See [EXECUTION.md](EXECUTION.md) for evidence, recovery
-paths, current Argo pauses and the remaining publication gate.
+The active backend uses ML-DSA-65 since 2027-01-01. See the
+[cutover and rollback procedure](MLDSA.md). [EXECUTION.md](EXECUTION.md)
+describes the historical 2026 ACME migration only.
 
 ## Trust and private keys
 
 | Material | Location |
 | --- | --- |
-| Root CA private key | Kubernetes Secret `openbao/openbao-internal-root-ca`, `tls.key` |
-| Root public certificate | Same Secret `tls.crt`; public copy [root-ca.pem](root-ca.pem) |
-| Transition client trust | [dual-trust.pem](dual-trust.pem): ISRG Root X1/X2 plus the internal root; pinned in ESO `caBundle`, monitoring `vault-ca` ConfigMap and public-only `openbao-backend-trust` Secret |
-| Active backend private key/certificate | Secret `openbao/openbao-server-letsencrypt-tls`; compatibility name retained, NOW issued by internal CA |
-| Staging/canary leaf | Secret `openbao/openbao-internal-tls`, issued independently before cutover |
+| Root CA private key | Kubernetes Secret `openbao/openbao-mldsa-root`, `tls.key` |
+| Root public certificate | Same Secret `tls.crt`. [root-ca.pem](root-ca.pem) is the retained P-256 rollback anchor |
+| Transition client trust | [dual-trust.pem](dual-trust.pem): ISRG Root X1/X2 plus both internal roots; pinned in ESO `caBundle`, monitoring `vault-ca` ConfigMap and public-only `openbao-backend-trust` Secret |
+| Active backend private key/certificate | Secret `openbao/openbao-server-letsencrypt-tls`; compatibility name retained, issued by the ML-DSA CA |
+| Staging/canary leaf | Secret `openbao/openbao-mldsa-staging`, issued independently before cutover |
 | Browser TLS | Existing `openbao-ingress-letsencrypt-internal-tls`, still ACME |
 | Harbor TLS | Existing `harbor/harbor-tls`, unchanged |
 
@@ -42,10 +42,10 @@ After:  Kubernetes + cert-manager -> local CA -> OpenBao backend TLS
 The final operation differed from the initial proposal: retaining the existing
 Secret and mount names allowed TLS hot reload on both 8200/8202 listeners, with
 no OpenBao Pod restart or unseal. Its Certificate issuer is now `Issuer/
-openbao-internal-ca`, so the old `letsencrypt` NAME creates no ACME dependency.
+openbao-mldsa-ca`, so the old `letsencrypt` NAME creates no ACME dependency.
 The server has no mandatory publicly issued backend certificate.
 
-All 35 live ESO stores now use
+All 38 ESO stores at cutover use
 `https://openbao-active.openbao.svc.cluster.local:8200` and explicit CA trust.
 Vault roles, secret paths, audiences and credentials are unchanged. Traefik uses
 explicit backend trust; browser TLS and hostname remain unchanged. Prometheus

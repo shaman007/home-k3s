@@ -59,7 +59,7 @@ Check actual workload clients independently, including older mobile clients.
 | Trust or signing system | Evidence and follow-up |
 | --- | --- |
 | Kubernetes CA | Public kube-root-ca.crt P-256 expires 2036-05-10. Plan supported Talos rotations separately for Kubernetes, etcd and machine trust. |
-| OpenBao | Live internal CA P-256 expires 2036-11-09. Both internal leaves P-256 expire 2027-02-10. 37 SecretStores and one ClusterSecretStore reference the active HTTPS service. Stage overlapping trust and test ESO, operator login and recovery before removing any CA. |
+| OpenBao | [ML-DSA-65 root and backend leaf](migrations/openbao-internal-tls/MLDSA.md) active on both listeners since 2027-01-01. All 38 ESO stores retain P-256 rollback trust. Public ingress remains RSA. |
 | cert-manager | 46/46 Certificates Ready, comprising 41 ACME, three OpenBao and two GoDaddy webhook certificates. Webhook CA and serving keys are 2048 bits. 53 TLS Secrets overall. Counts do not establish a one-to-one mapping. |
 | Kubernetes service accounts | API JWKS publishes RS256, RSA-4096. Check external token verifiers before rotation. |
 | Keycloak master | JWKS publishes RSA-2048 RS256 signing and RSA-OAEP encryption keys. Check actual client overrides and other realms independently. |
