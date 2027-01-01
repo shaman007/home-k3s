@@ -1,5 +1,5 @@
 # Keep aligned with the cluster when upgrading Kubernetes.
-kubernetesVersion: "1.37.1"
+kubernetesVersion: "1.38.0"
 # Cilium installs its CRDs through the agent, not Helm templates. Fetch this
 # schema from the same upstream release as application-cilium.yaml.
 additionalCRDs:
@@ -7,5 +7,5 @@ additionalCRDs:
     url: "https://raw.githubusercontent.com/cilium/cilium/v{version}/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumnetworkpolicies.yaml"
   # Talos installs this CRD when Kubernetes API access is enabled. Keep the
   # pinned schema aligned with the Talos node release.
-  - version: "1.14.2"
+  - version: "1.15.0"
     url: "https://raw.githubusercontent.com/siderolabs/talos/v{version}/internal/app/machined/pkg/controllers/k8s/internal/k8stemplates/testdata/talos-service-account-crd.yaml"

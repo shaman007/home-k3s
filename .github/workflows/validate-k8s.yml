@@ -148,18 +148,18 @@ jobs:
       - name: Validate inactive CronJob dependency candidate
         run: |
           python tools/bootstrap/prepare_cron_gate.py --job all > "${RUNNER_TEMP}/logs-check-dependency-candidate.yaml"
-          kubeconform -strict -summary -kubernetes-version 1.37.1 "${RUNNER_TEMP}/logs-check-dependency-candidate.yaml"
+          kubeconform -strict -summary -kubernetes-version 1.38.0 "${RUNNER_TEMP}/logs-check-dependency-candidate.yaml"
           python tools/bootstrap/prepare_dependency_batch.py --output "${RUNNER_TEMP}/dependency-candidates"
           # CRD proposals retain source schemas; their semantic contracts have unit tests.
           # Exact ESO reconciliation remains a separately authorized runtime acceptance gate.
-          kubeconform -strict -summary -kubernetes-version 1.37.1 -skip Application,ExternalSecret -ignore-filename-pattern 'index[.]json$' "${RUNNER_TEMP}/dependency-candidates"
+          kubeconform -strict -summary -kubernetes-version 1.38.0 -skip Application,ExternalSecret -ignore-filename-pattern 'index[.]json$' "${RUNNER_TEMP}/dependency-candidates"
 
       - name: Validate inactive Prometheus Receive stages
         run: |
           for stage in infrastructure dual-write cutover; do
             output="${RUNNER_TEMP}/prometheus-receive-${stage}"
             python tools/bootstrap/prepare_prometheus_receive.py --stage "$stage" --output "$output"
-            kubeconform -strict -summary -kubernetes-version 1.37.1 -skip Application,ExternalSecret "$output/argocd" "$output/metrics" "$output/seaweedfs" "$output/thanos"
+            kubeconform -strict -summary -kubernetes-version 1.38.0 -skip Application,ExternalSecret "$output/argocd" "$output/metrics" "$output/seaweedfs" "$output/thanos"
             python tools/ci/check_container_resources.py --rendered "$output/validation"
           done
 
@@ -173,7 +173,7 @@ jobs:
           python tools/bootstrap/prepare_mastodon_native.py --output "${RUNNER_TEMP}/native-mastodon"
           python tools/ci/check_container_resources.py --rendered "${RUNNER_TEMP}/native-mastodon"
           python tools/ci/check_restricted_contexts.py --rendered "${RUNNER_TEMP}/native-mastodon"
-          kubeconform -strict -summary -kubernetes-version 1.37.1 "${RUNNER_TEMP}/native-mastodon/mastodon.yaml"
+          kubeconform -strict -summary -kubernetes-version 1.38.0 "${RUNNER_TEMP}/native-mastodon/mastodon.yaml"
 
       - name: Prepare generated Kyverno exceptions and real CEL cases
         id: audit-cases
