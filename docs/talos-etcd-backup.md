@@ -33,6 +33,9 @@ additional host/remote-node entity allowance on TCP 50000: node ipBlock rules
 alone timed out in the initial live test. The S3 ingress allowance is in
 `seaweedfs/network-policy-seaweedfs-allow-ingress-from-talos-backup.yaml`.
 
+The Talos API uses ML-DSA-65. See [Talos API recovery](talos-api-recovery.md)
+before replacing a node, changing client versions or rotating its CA.
+
 Prometheus alerts on absence of a successful CronJob run for two hours and on
 suspension. The existing KubeJobFailed rule handles failed jobs. Successful job
 completion is the freshness signal; a separate S3 object inventory exporter is
