@@ -96,8 +96,33 @@ class OpenBaoMigrationTest(unittest.TestCase):
         self.assertNotIn("PRIVATE KEY", trust["stringData"]["ca.crt"])
         certificate = load_yaml("openbao/certificate-openbao-server-letsencrypt-tls.yaml")
         self.assertEqual(
-            {"kind": "Issuer", "name": "openbao-internal-ca"}, certificate["spec"]["issuerRef"]
+            {"kind": "Issuer", "name": "openbao-mldsa-ca"}, certificate["spec"]["issuerRef"]
         )
+        self.assertEqual("openbao-server-letsencrypt-tls", certificate["spec"]["secretName"])
+        self.assertEqual(
+            {"algorithm": "MLDSA", "size": 65, "encoding": "PKCS8", "rotationPolicy": "Always"},
+            certificate["spec"]["privateKey"],
+        )
+        root_v2, issuer_v2, staging = yaml.safe_load_all(
+            (ROOT / "openbao/internal-pki-mldsa.yaml").read_text()
+        )
+        self.assertTrue(root_v2["spec"]["isCA"])
+        self.assertEqual("openbao-root-bootstrap", root_v2["spec"]["issuerRef"]["name"])
+        self.assertEqual(root_v2["spec"]["secretName"], issuer_v2["spec"]["ca"]["secretName"])
+        self.assertEqual(issuer_v2["metadata"]["name"], certificate["spec"]["issuerRef"]["name"])
+        self.assertEqual(
+            dict(certificate["spec"]["privateKey"], rotationPolicy="Never"),
+            root_v2["spec"]["privateKey"],
+        )
+        self.assertEqual(
+            dict(staging["spec"], secretName="openbao-server-letsencrypt-tls"),
+            certificate["spec"],
+        )
+        flags = yaml.safe_load(
+            load_yaml("argocd/application-cert-manager.yaml")["spec"]["sources"][0]["helm"]["values"]
+        )
+        for component in (flags, flags["webhook"]):
+            self.assertIn("MLDSAPrivateKeys=true", component["featureGates"])
         self.assertIn("openbao-active.openbao.svc.cluster.local", certificate["spec"]["dnsNames"])
         self.assertIn("openbao-api.int.andreybondarenko.com", certificate["spec"]["dnsNames"])
         pki = list(yaml.safe_load_all((ROOT / "openbao/internal-pki.yaml").read_text()))

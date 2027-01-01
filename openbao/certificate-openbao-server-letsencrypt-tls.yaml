@@ -9,8 +9,9 @@ spec:
   duration: 2160h
   renewBefore: 720h
   privateKey:
-    algorithm: ECDSA
-    size: 256
+    algorithm: MLDSA
+    size: 65
+    encoding: PKCS8
     rotationPolicy: Always
   usages:
   - server auth
@@ -26,4 +27,4 @@ spec:
   - '*.openbao-internal.openbao.svc.cluster.local'
   issuerRef:
     kind: Issuer
-    name: openbao-internal-ca
+    name: openbao-mldsa-ca
