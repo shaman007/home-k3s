@@ -62,3 +62,6 @@ class TraefikHATest(unittest.TestCase):
             self.assertIn('gunzip -c "$db_archive" > "$db_staged"', script)
             self.assertIn('mv -f "$db_staged" "$db_file"', script)
             self.assertNotIn('gunzip -c "$db_archive" > "$db_file"', script)
+            self.assertIn('if page="$(wget ', script)
+            self.assertIn('if test -n "$db_url" && refresh_db; then', script)
+            self.assertIn('if ! test -s "$db_file"; then', script)
