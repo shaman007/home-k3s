@@ -111,6 +111,7 @@ spec:
         volumeMounts:
         - {name: hubble-client, mountPath: /hubble, readOnly: true}
         - {name: alert-enricher, mountPath: /enricher, readOnly: true}
+        - {name: longhorn-api, mountPath: /var/run/longhorn-api, readOnly: true}
       - name: falcosidekick
         image: harbor.andreybondarenko.com/dockerhub/falcosecurity/falcosidekick:2.35.1
         args:
@@ -146,6 +147,17 @@ spec:
             port: http
           initialDelaySeconds: 15
       volumes:
+      - name: longhorn-api
+        projected:
+          defaultMode: 0440
+          sources:
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 600
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+              - {key: ca.crt, path: ca.crt}
       - name: hubble-client
         emptyDir:
           sizeLimit: 128Mi

@@ -408,15 +408,52 @@ class FalcoRuntimeTest(unittest.TestCase):
             if rule is not redirect:
                 self.assertNotIn("exceptions", rule)
 
-    def test_no_kubernetes_credentials_or_host_mounts_in_forwarder(self):
-        """Verify no kubernetes credentials or host mounts in forwarder."""
-        for account in yaml.safe_load_all((ROOT / "falco/service-accounts.yaml").read_text()):
+    def test_only_enricher_gets_scoped_pod_access(self):
+        """Only the enricher may use a projected token for named Longhorn Pod reads."""
+        for account in yaml.safe_load_all(
+            (ROOT / "falco/service-accounts.yaml").read_text()
+        ):
             self.assertFalse(account["automountServiceAccountToken"])
         docs = list(yaml.safe_load_all((ROOT / "falco/sidekick.yaml").read_text()))
-        spec = next(d for d in docs if d["kind"] == "Deployment")["spec"]["template"]["spec"]
+        spec = next(d for d in docs if d["kind"] == "Deployment")["spec"]["template"][
+            "spec"
+        ]
         self.assertFalse(spec["automountServiceAccountToken"])
         self.assertTrue(spec["securityContext"]["runAsNonRoot"])
         self.assertFalse(any("hostPath" in v for v in spec["volumes"]))
+        mounts = [
+            c["name"]
+            for c in spec["containers"] + spec["initContainers"]
+            for mount in c.get("volumeMounts", [])
+            if mount["name"] == "longhorn-api"
+        ]
+        self.assertEqual(mounts, ["alert-enricher"])
+        role, binding = yaml.safe_load_all(
+            (ROOT / "longhorn/falco-pod-reader.yaml").read_text()
+        )
+        self.assertEqual(
+            role["rules"],
+            [{"apiGroups": [""], "resources": ["pods"], "verbs": ["get"]}],
+        )
+        for doc in (role, binding):
+            self.assertEqual(doc["metadata"]["namespace"], "longhorn-system")
+        self.assertEqual(binding["roleRef"]["name"], role["metadata"]["name"])
+        self.assertEqual(
+            binding["subjects"],
+            [
+                {
+                    "kind": "ServiceAccount",
+                    "name": spec["serviceAccountName"],
+                    "namespace": "kube-system",
+                }
+            ],
+        )
+        app = yaml.safe_load(
+            (ROOT / "argocd/application-longhorn-custom.yaml").read_text()
+        )
+        self.assertIn(
+            "falco-pod-reader.yaml", app["spec"]["source"]["directory"]["include"]
+        )
         config = yaml.safe_load(
             next(d for d in docs if d["kind"] == "ConfigMap")["data"]["config.yaml"]
         )

@@ -258,7 +258,8 @@ customRules:
       desc: Correlate Longhorn network redirect warnings with descriptor origin and subsequent exec.
       condition: >
         (evt.rawres >= 0 or evt.type in (procexit, connect))
-        and k8s.ns.name = longhorn-system and container.name = instance-manager
+        and k8s.ns.name = longhorn-system
+        and (container.name = instance-manager or container.name = val(container.id))
         and container.image.repository = docker.io/longhornio/longhorn-instance-manager
         and user.uid = 0
         and k8s.pod.name startswith instance-manager-

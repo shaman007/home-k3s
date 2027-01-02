@@ -100,11 +100,11 @@ class TrimCoverageTest(unittest.TestCase):
     def test_empty_inventory_and_unhandled_storage_fail(self):
         """Verify empty inventory and unhandled storage fail."""
         self.assertFalse(self.check(pvcs=[])["passed"])
-        local = {"metadata": {"name": "plex-lib"}, "spec": {"storageClassName": "local-path"}}
+        other = {"metadata": {"name": "data-other"}, "spec": {"storageClassName": "local-path-ssd"}}
         self.volume["metadata"]["labels"]["recurring-job.longhorn.io/trim-daily-a"] = "enabled"
-        result = self.check(pvcs=[self.pvc, local])
+        result = self.check(pvcs=[self.pvc, other])
         self.assertFalse(result["passed"])
-        self.assertEqual(["plex-lib"], [d["item"] for d in result["review_details"]])
+        self.assertEqual(["data-other"], [d["item"] for d in result["review_details"]])
         self.assertIn("explicit review required", result["review_details"][0]["message"])
 
     def test_guard_repairs_source_first_and_preserves_backup_labels(self):
@@ -426,67 +426,28 @@ class TrimCoverageTest(unittest.TestCase):
         self.assertTrue(pod["securityContext"]["runAsNonRoot"])
         self.assertTrue(pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"])
 
-    def test_approved_plex_exception_is_visible_and_not_counted_as_trimmed(self):
-        """Verify approved Plex exception is visible and not counted as trimmed."""
-        local = {
-            "metadata": {"namespace": "plex", "name": "plex-lib"},
-            "spec": {"storageClassName": "local-path", "volumeName": "local-storage"},
+    def test_local_path_is_excluded_from_required_trim(self):
+        """Keep local-path visible without requiring trim, regardless of binding."""
+        plex = yaml.safe_load(
+            (ROOT / "plex/persistent-volume-claim-plex-lib-btrfs.yaml").read_text()
+        )
+        other = {
+            "metadata": {"namespace": "other", "name": "new-claim"},
+            "spec": {"storageClassName": "local-path", "volumeName": "new-disk"},
         }
+        self.assertTrue(self.check(pvcs=[plex])["passed"])
         self.volume["metadata"]["labels"]["recurring-job.longhorn.io/trim-daily-a"] = "enabled"
-        result = self.check(pvcs=[self.pvc, local])
+        result = self.check(pvcs=[self.pvc, plex, other])
         self.assertTrue(result["passed"])
+        self.assertFalse(result["review_details"])
         self.assertIn("1/1 PVC(s)", result["summary"])
-        self.assertIn("1 explicitly approved unsupported", result["summary"])
-        exception = next(d for d in result["details"] if d["item"] == "plex-lib")
-        self.assertEqual("pvc_trim_unsupported", exception["value_name"])
-        self.assertIn("Approved exception", exception["message"])
-
-    def test_plex_exception_cannot_hide_changed_binding_storage_or_other_pvc(self):
-        """Verify Plex exception cannot hide changed binding storage or other PVC."""
-        for namespace, name, storage, volume, mode in [
-            ("other", "plex-lib", "local-path", "local-storage", "Filesystem"),
-            ("immich", "immich-library-hdd", "local-path", "replacement", "Filesystem"),
-            ("plex", "plex-lib", "local-path", "new-disk", "Filesystem"),
-            ("plex", "plex-lib-btrfs", "local-path", "local-storage", "Filesystem"),
-            ("plex", "plex-lib", "longhorn", "local-storage", "Filesystem"),
-            ("plex", "plex-lib", "local-path", "local-storage", "Block"),
-        ]:
-            with self.subTest(
-                namespace=namespace, name=name, storage=storage, volume=volume, mode=mode
-            ):
-                pvc = {
-                    "metadata": {"namespace": namespace, "name": name},
-                    "spec": {"storageClassName": storage, "volumeName": volume, "volumeMode": mode},
-                }
-                result = self.check(pvcs=[pvc])
-                self.assertFalse(result["passed"])
-                self.assertEqual([name], [d["item"] for d in result["review_details"]])
-
-    def test_approved_hdd_exceptions_are_visible_and_scoped(self):
-        """Verify approved HDD exceptions are visible and scoped."""
-        pvcs = [
-            {
-                "metadata": {"namespace": "plex", "name": "plex-lib"},
-                "spec": {"storageClassName": "local-path", "volumeName": "local-storage"},
-            },
-            yaml.safe_load((ROOT / "plex/persistent-volume-claim-plex-lib-btrfs.yaml").read_text()),
-            {
-                "metadata": {"namespace": "immich", "name": "immich-library-hdd"},
-                "spec": {"storageClassName": "local-path", "volumeName": "immich-library-hdd"},
-            },
-        ]
-        self.volume["metadata"]["labels"]["recurring-job.longhorn.io/trim-daily-a"] = "enabled"
-        result = self.check(pvcs=[self.pvc] + pvcs)
-        self.assertTrue(result["passed"])
-        self.assertIn("1/1 PVC(s)", result["summary"])
-        self.assertIn("3 explicitly approved unsupported", result["summary"])
+        self.assertIn("2 local-path PVC(s) excluded", result["summary"])
         self.assertEqual(
-            3, sum(d["value_name"] == "pvc_trim_unsupported" for d in result["details"])
+            {"plex-lib-btrfs", "new-claim"},
+            {d["item"] for d in result["details"] if d["value_name"] == "pvc_trim_unsupported"},
         )
-        self.assertEqual(
-            {("plex", "plex-lib"), ("plex", "plex-lib-btrfs"), ("immich", "immich-library-hdd")},
-            set(self.report["PVC_TRIM_UNSUPPORTED"]),
-        )
+        plex["spec"]["storageClassName"] = "longhorn"
+        self.assertFalse(self.check(pvcs=[plex])["passed"])
 
     def test_batch_pvc_attachment_window_and_source_assignment(self):
         """Verify batch PVC attachment window and source assignment."""

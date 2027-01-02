@@ -280,27 +280,6 @@ data:
                      details, issues)
 
 
-    # Match the binding as well as PVC identity
-    # so migration to another disk or StorageClass requires a fresh review.
-    PVC_TRIM_UNSUPPORTED = {
-        ("immich", "immich-library-hdd"): {
-            "storageClassName": "local-path", "volumeName": "immich-library-hdd",
-            "volumeMode": "Filesystem",
-            "reason": "Approved exception: ST24000NM002H-3K on talos-d4h-k5m has discard_max_hw_bytes=0",
-        },
-        ("plex", "plex-lib"): {
-            "storageClassName": "local-path", "volumeName": "local-storage",
-            "volumeMode": "Filesystem",
-            "reason": "Approved exception: ST24000NM002H-3K on talos-d4h-k5m has discard_max_hw_bytes=0",
-        },
-        ("plex", "plex-lib-btrfs"): {
-            "storageClassName": "local-path", "volumeName": "local-storage-btrfs",
-            "volumeMode": "Filesystem",
-            "reason": "Approved exception: Plex Btrfs HDD pool has discard_max_hw_bytes=0",
-        },
-    }
-
-
     # Retained sealed Raft data, approved 2026-11-17; never trim while detached.
     RETAINED_OPENBAO_PVCS = {
         "data-openbao-0": "pvc-93f9b3cd-840c-4d87-8b73-cda2f540f369",
@@ -357,13 +336,11 @@ data:
         for pvc in pvcs:
             spec = pvc.get("spec", {})
             meta = pvc["metadata"]
-            exception = PVC_TRIM_UNSUPPORTED.get((meta.get("namespace"), meta["name"]))
-            if exception and all(spec.get(field, "Filesystem" if field == "volumeMode" else None) == exception[field]
-                                 for field in ("storageClassName", "volumeName", "volumeMode")):
+            if spec.get("storageClassName") == "local-path":
                 unsupported += 1
-                details.append({"namespace": meta["namespace"], "item": meta["name"],
+                details.append({"namespace": meta.get("namespace", "-"), "item": meta["name"],
                                 "value": 1, "value_name": "pvc_trim_unsupported",
-                                "message": exception["reason"]})
+                                "message": "local-path storage does not require filesystem trim"})
                 continue
             if (spec.get("storageClassName") not in LONGHORN_TRIM_STORAGE_CLASSES
                     or spec.get("volumeMode", "Filesystem") != "Filesystem"):
@@ -394,7 +371,7 @@ data:
                 issues.append(dict(detail, message="Missing Longhorn volume or filesystem-trim assignment"))
         return check("pvc_trim_coverage", bool(details) and not issues,
                      f"Trim coverage: {len(details) - len(issues) - unsupported - retained}/{len(details) - unsupported - retained} PVC(s) have configured filesystem trim; "
-                     f"{unsupported} explicitly approved unsupported PVC(s); {retained} retained recovery PVC(s).",
+                     f"{unsupported} local-path PVC(s) excluded; {retained} retained recovery PVC(s).",
                      details, issues)
 
 

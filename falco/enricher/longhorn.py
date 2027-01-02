@@ -2,8 +2,12 @@
 
 import datetime as dt
 import ipaddress
+import json
 import re
+import ssl
 import time
+from http.client import HTTPException, HTTPSConnection
+from pathlib import Path
 
 if __package__:
     from falco.enricher import evidence
@@ -21,7 +25,6 @@ IDENTITY = {
     "alertname": RULE,
     "rule": RULE,
     "k8s_ns_name": "longhorn-system",
-    "container_name": "instance-manager",
     "container_image_repository": IMAGE,
     "proc_name": "longhorn-instan",
     "proc_pname": "longhorn-instan",
@@ -126,6 +129,63 @@ def reviewed_network(f, flows, reject):
     return found or reject("missing_endpoint_trace")
 
 
+def kubernetes_owner(f, node):
+    """Check only the named Pod, using a rotating token and the cluster CA."""
+    name = f["k8s.pod.name"]
+    cid = f["container.id"]
+    if not POD.fullmatch(name) or not re.fullmatch("[a-f0-9]{12}", cid):
+        return False
+    root = Path("/var/run/longhorn-api")
+    api = HTTPSConnection(
+        "kubernetes.default.svc",
+        context=ssl.create_default_context(cafile=str(root / "ca.crt")),
+        timeout=0.6,
+    )
+    try:
+        api.request(
+            "GET",
+            f"/api/v1/namespaces/longhorn-system/pods/{name}",
+            headers={"Authorization": "Bearer " + (root / "token").read_text().strip()},
+        )
+        with api.getresponse() as response:
+            if response.status != 200:
+                return False
+            pod = json.loads(response.read(512 * 1024))
+    finally:
+        api.close()
+
+    return matches_pod(pod, f, node)
+
+
+def matches_pod(pod, f, node):
+    """Reject stale or conflicting container records, including Pod replacement."""
+    name, cid = f["k8s.pod.name"], f["container.id"]
+    meta, spec, status = pod["metadata"], pod["spec"], pod["status"]
+    (owner,) = [ref for ref in meta["ownerReferences"] if ref.get("controller") is True]
+    (container,) = [
+        c for c in status["containerStatuses"] if c["name"] == "instance-manager"
+    ]
+    started = dt.datetime.fromisoformat(container["state"]["running"]["startedAt"])
+    return (
+        meta["name"] == name
+        and meta["namespace"] == "longhorn-system"
+        and not meta.get("deletionTimestamp")
+        and owner["kind"] == "InstanceManager"
+        and owner["apiVersion"] == "longhorn.io/v1beta2"
+        and owner["name"] == name
+        and spec["nodeName"] == node
+        and spec["serviceAccountName"] == "longhorn-service-account"
+        and status["phase"] == "Running"
+        and container["image"] == IMAGE + ":" + f["container.image.tag"]
+        and re.fullmatch(
+            "containerd://" + cid + "[0-9a-f]{52}", container["containerID"]
+        )
+        is not None
+        and started.utcoffset() == dt.timedelta(0)
+        and started.timestamp() <= f["evt.time"] / 1e9
+    )
+
+
 def reviewed_redirect(f):
     """Only consider a successful, pre-exec TCP stdio duplication."""
     return (
@@ -135,7 +195,6 @@ def reviewed_redirect(f):
         and f["fd.l4proto"] == "tcp"
         and f["proc.name"] == f["proc.pname"] == "longhorn-instan"
         and f["proc.exepath"] in ("/tini", MANAGER)
-        and f["container.name"] == "instance-manager"
         and f["proc.pid"] == f["thread.tid"]
         and f["proc.pid"] > 0
         and 0 < f["proc.duration"] < 1_000_000
@@ -251,6 +310,7 @@ def confirms(rows, labels, description, instant, flows):
             and row["output"].rstrip("\n") == description
             and f["evt.time"] == instant
             and f["proc.exepath"] == labels["proc_exepath"]
+            and f["container.name"] == labels["container_name"]
             and reviewed_redirect(f)
         ):
             matches.append(f)
@@ -258,6 +318,20 @@ def confirms(rows, labels, description, instant, flows):
         return reject("redirect_mismatch")
     if not mount_probe(events, matches[0]):
         return reject("mount_probe_mismatch")
+    if labels["container_name"] != "instance-manager":
+        try:
+            if not kubernetes_owner(matches[0], labels["hostname"]):
+                return reject("pod_identity_mismatch")
+        except (
+            HTTPException,
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+            AttributeError,
+        ):
+            return reject("pod_lookup_error")
+        evidence.diagnostic(labels["container_id"], instant, "pod_identity_confirmed")
     if not reviewed_network(matches[0], flows, reject):
         return False
     evidence.diagnostic(labels["container_id"], instant, "probe_confirmed")
@@ -273,6 +347,9 @@ def confirmed(alert, query=lookup, pause=time.sleep, flows=lambda *_: ()):
     """Any missing, late or malformed evidence leaves the alert visible."""
     try:
         labels = alert["labels"]
+        # Falco may expose the short runtime ID in place of the container name.
+        if labels["container_name"] not in ("instance-manager", labels["container_id"]):
+            return False
         if not IDENTITY.items() <= labels.items() or labels["proc_exepath"] not in (
             "/tini",
             MANAGER,

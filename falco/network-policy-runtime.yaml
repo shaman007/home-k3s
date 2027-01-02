@@ -116,3 +116,22 @@ spec:
     ports:
     - port: 4245
       protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: falcosidekick-longhorn-pod-lookup
+  namespace: kube-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app: falcosidekick
+  egress:
+  - toEntities:
+    - kube-apiserver
+    toPorts:
+    - ports:
+      - port: '6443'
+        protocol: TCP
+      - port: '443'
+        protocol: TCP

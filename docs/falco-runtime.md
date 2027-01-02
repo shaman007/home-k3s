@@ -175,16 +175,16 @@ The sensor is a trusted host component: UID 0, BPF/PERFMON/SYS_RESOURCE/SYS_PTRA
 capabilities, Unconfined seccomp, read-only host proc/etc/sysfs and access to the
 root-owned containerd socket. It is not a privileged container, but the runtime
 socket and capabilities still require a strong trust boundary. Do not copy these
-permissions to application Pods. Neither component gets a Kubernetes API token
-or RBAC. Sidekick is non-root, without host mounts or capabilities.
+permissions to application Pods. Automatic service account token mounts are disabled. Only the
+alert-enricher receives a projected Kubernetes API token for Longhorn checks. Sidekick is non-root, without host mounts or capabilities.
 
 Per sensor: requests 100m CPU/512Mi memory, memory limit 1Gi. Sidekick has two
 replicas, each requesting 10m/64Mi with a 256Mi memory limit. CPU is not capped.
 At the initial measurement sensors used about 33–52m and 125–185Mi; reassess
 under peak workloads. Artifact installation needs HTTPS to ghcr.io and
 pkg-containers.githubusercontent.com. Network policies restrict sensor egress
-to those registries, DNS and Sidekick; Sidekick can reach DNS, Alertmanager and
-Loki gateway. Prometheus has narrowly scoped scrape access.
+to those registries, DNS and Sidekick; Sidekick can reach DNS, Alertmanager,
+Loki gateway, Hubble Relay and the Kubernetes API. Prometheus has narrowly scoped scrape access.
 
 ## GitOps ownership
 
@@ -343,6 +343,24 @@ The Notice rule records selected lifecycle events for UID 0 in the
 opens and closes and child file events to probe evidence. Earlier broad
 capture caused Loki gateway rate limiting. After rollout check gateway POST
 errors, Sidekick delivery counters and sensor drops on every node.
+
+When Falco reports the 12-digit hexadecimal container ID in place of
+`instance-manager`, the Notice rule also collects that trace. The relay
+requires the same ID in the Warning and Sidekick labels. Only after the
+complete mount probe matches does it GET the named Pod in `longhorn-system`.
+It checks the reporting node, InstanceManager controller, service account,
+running container name, image, start time and containerd ID prefix. A failed
+lookup, replacement Pod, ambiguous status or mismatch keeps the alert visible.
+Correctly named containers retain the original path.
+
+The `longhorn-custom` Application grants `kube-system:falcosidekick` only
+`get` on Pods in `longhorn-system` for this check. Pod names rotate, so RBAC
+covers all named Pods in that namespace. The client accepts only the
+instance-manager name pattern. The 600-second projected token and CA are
+mounted only in `alert-enricher`. Publish both Applications together. Verify
+`pod_identity_confirmed` before `probe_confirmed` for ID fallback events.
+Investigate `pod_lookup_error` and `pod_identity_mismatch` before changing
+filters. Earlier Warnings without Notice evidence cannot be confirmed retroactively.
 
 The relay matches the exact Warning text and timestamp, node, container ID,
 Pod (instance-manager followed by 32 hex digits), image and UID across the

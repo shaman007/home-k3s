@@ -1,5 +1,6 @@
 """Require same-process evidence for the Longhorn loopback notification exception."""
 
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, call, patch
@@ -96,6 +97,7 @@ def fixture(shape):
     alert = {
         "labels": {
             **lh.IDENTITY,
+            "container_name": "instance-manager",
             "hostname": NODE,
             "k8s_pod_name": POD,
             "container_id": CID,
@@ -124,9 +126,92 @@ class LonghornAlerts(unittest.TestCase):
         self.assertEqual(notice["priority"], "NOTICE")
         condition = " ".join(notice["condition"].split())
         self.assertIn("k8s.pod.name startswith instance-manager-", condition)
-        self.assertIn("container.name = instance-manager", condition)
+        self.assertIn(
+            "(container.name = instance-manager or container.name = val(container.id))",
+            condition,
+        )
         self.assertNotIn("fd.num", condition)
         self.assertNotIn("longhorn", rules["runtime-safe-output.yaml"])
+
+    @patch.object(lh, "kubernetes_owner")
+    def test_id_fallback_requires_the_same_probe(self, owner):
+        """Neither Kubernetes identity nor a short name alone confirms a probe."""
+        alert, rows = fixture(REVIEWED[0])
+        self.assertTrue(check(alert, rows))
+        owner.assert_not_called()
+        warning = rows[3]["output_fields"]
+        alert["labels"]["container_name"] = CID
+        self.assertFalse(check(alert, rows))
+        warning["container.name"] = CID
+        for missing in (4, 5, 6):
+            self.assertFalse(check(alert, rows[:missing] + rows[missing + 1 :]))
+        alert["labels"]["container_name"] = warning["container.name"] = "abcdef123456"
+        self.assertFalse(check(alert, rows))
+        owner.assert_not_called()
+        alert["labels"]["container_name"] = warning["container.name"] = CID
+        owner.return_value = True
+        self.assertTrue(check(alert, rows))
+        owner.assert_called_once_with(warning, NODE)
+        owner.return_value = False
+        self.assertFalse(check(alert, rows))
+        owner.side_effect = TimeoutError
+        self.assertFalse(check(alert, rows))
+
+    @patch.object(lh.ssl, "create_default_context")
+    @patch.object(lh.Path, "read_text", return_value="fixture")
+    @patch.object(lh, "HTTPSConnection")
+    def test_pod_lookup(self, connect, read, context):
+        """Bind the short name to the running instance-manager on the reporting node."""
+        alert, rows = fixture(REVIEWED[0])
+        alert["labels"]["container_name"] = rows[3]["output_fields"][
+            "container.name"
+        ] = CID
+        owner = {
+            "controller": True,
+            "kind": "InstanceManager",
+            "name": POD,
+            "apiVersion": "longhorn.io/v1beta2",
+        }
+        meta = {"name": POD, "namespace": "longhorn-system", "ownerReferences": [owner]}
+        spec = {"nodeName": NODE, "serviceAccountName": "longhorn-service-account"}
+        running = {"startedAt": "2026-12-15T00:00:00Z"}
+        container = {
+            "name": "instance-manager",
+            "image": lh.IMAGE + ":v1.13.1",
+            "containerID": "containerd://" + CID + "f" * 52,
+            "state": {"running": running},
+        }
+        status = {"phase": "Running", "containerStatuses": [container]}
+        pod = {"metadata": meta, "spec": spec, "status": status}
+        api = connect.return_value
+        response = api.getresponse.return_value.__enter__.return_value
+        response.status = 200
+        response.read.side_effect = lambda _: json.dumps(pod)
+        self.assertTrue(check(alert, rows))
+        self.assertEqual(
+            api.request.call_args.args,
+            ("GET", f"/api/v1/namespaces/longhorn-system/pods/{POD}"),
+        )
+        api.close.assert_called_once()
+        for obj, change in (
+            (owner, {"controller": False}),
+            (owner, {"kind": "ReplicaSet"}),
+            (meta, {"name": POD + "0"}),
+            (meta, {"namespace": "other"}),
+            (meta, {"deletionTimestamp": "2026-12-17T00:00:00Z"}),
+            (spec, {"nodeName": "other"}),
+            (spec, {"serviceAccountName": "default"}),
+            (running, {"startedAt": "2026-12-17T00:00:00Z"}),
+            (container, {"containerID": "containerd://" + "f" * 64}),
+            (container, {"containerID": "containerd://" + CID}),
+            (container, {"name": "sidecar"}),
+            (container, {"image": lh.IMAGE + ":v1.13.2"}),
+            (status, {"containerStatuses": [container, container]}),
+        ):
+            with self.subTest(change=change), patch.dict(obj, change):
+                self.assertFalse(check(alert, rows))
+        response.status = 403
+        self.assertFalse(check(alert, rows))
 
     def test_dynamic_identity(self):
         """Pod, node and patch can rotate together, never within a trace."""
